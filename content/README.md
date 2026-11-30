@@ -20,6 +20,7 @@ The course follows the order and topics of [Java Programming](https://java-progr
 - every solution follows its own `require` and `forbid` rules;
 - every example program in the lesson text is compiled and run, and an `output` block after it must be exactly what it prints;
 - every step has exactly three challenges, a `**Your turn:**` task and at least one hint per challenge;
+- at the start of the course a challenge asks for little typing, and a program written from an empty editor is a module's last challenge (see "How much a challenge asks for");
 - the expected output a task shows (its last plain ``` block) is exactly what the test the task card shows prints: the first visible test with `events`, or else the first visible test with `writes`, or else the first visible test;
 - a test with `events` (a window) replays them on the solution, every event must reach its target, and the window it leaves is what the learner's is compared with; every ` ```java window ` example shows a window (see "Windows (JavaFX)");
 - every ` ```classes ` block in lesson text is a class diagram the build can read, which it draws (see "Class diagrams");
@@ -88,6 +89,27 @@ Two more kinds of challenge settings:
 ```
 
 Every solution, example and predict program must itself be indented to match its braces (4 spaces per level); the build checks it.
+
+### How much a challenge asks for
+
+A beginner who must type a whole program before knowing its parts spends the challenge on the frame (the class, the main method, the import, the Scanner) and not on the step's idea. So the three challenges of a step go from little typing to more, and the starter code holds everything the step isn't about:
+
+1. **Challenge 1** practices the step's idea on its own: a fill-in, a "What does it print?", a small fix, or a line or two added to a program that is otherwise complete.
+2. **Challenge 2** completes a program that is partly written: the frame and the routine lines (asking, reading, the loop around the new part) are given, with a comment where the learner's lines go.
+3. **Challenge 3** is the one where the learner writes the body, with the frame given.
+
+A challenge that starts from an **empty editor** (starter code that is only a comment, such as `// Write the whole program below this line.`) is a milestone, not the usual third challenge. It belongs at the end of a module, once the module has practiced every line the program needs. Modules 1 to 3 each end with one, and each has one more piece of frame than the last: the class and main method (module 1, whose last step, "Writing a whole program", builds up to it), then the import and the Scanner, then reading numbers. From module 4 on the frame is given, and where a challenge isn't about reading input, the lines that read it are given too.
+
+The build counts a challenge's **new lines**: the lines of the model solution that aren't in the starter code, leaving out empty lines and comments (a changed line counts as new; a fill-in and a predict challenge count as 0), and stops when the start of the course asks for too many (`scripts/content/ramp.mjs`):
+
+| Where | Limit |
+|---|---|
+| Modules 1 to 3 | challenges 1, 2 and 3 of a step: at most 3, 4 and 6 new lines |
+| Modules 1 to 3 | a program from an empty editor: at most 12 lines |
+| Part 1 (modules 1 to 6) | challenge 1 of a step: at most 5 new lines |
+| Parts 1 and 2 (modules 1 to 11) | an empty editor only as the last challenge of the module's last step |
+
+Later modules have no limits, but the same order is worth keeping: when all three challenges of a step start from the bare frame, give the first one more starter code. To bring a challenge under its limit, move lines from the solution into the starter code (keeping the task and its tests), or make it a fill-in.
 
 A test can call the learner's methods instead of running `main`:
 

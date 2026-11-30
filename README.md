@@ -28,7 +28,7 @@ No backend, no account, no ads. Free and non-commercial.
   </picture>
 </a>
 
-| 59 | 359 | 1,077 | 930 | 4 | 3 | 247 |
+| 59 | 360 | 1,080 | 930 | 4 | 3 | 247 |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | modules | steps | challenges | Deathmatch drills | guided projects | Pro Track projects | reference topics |
 
@@ -47,7 +47,7 @@ The course follows the order and topics of the University of Helsinki's [Java Pr
 
 | Feature | What you get |
 |---|---|
-| **Course** | 59 modules and 359 steps. Each step is a short lesson with three challenges: fill in the blanks, fix a program, write one, or predict what a program prints. Graded by input and output tests (some hidden), by tests that call your methods, and by rules about the code. |
+| **Course** | 59 modules and 360 steps. Each step is a short lesson with three challenges: fill in the blanks, fix a program, write one, or predict what a program prints. The first modules ask for a word or a line at first and more as they go, and each of the first three ends with a whole program written from an empty editor. Graded by input and output tests (some hidden), by tests that call your methods, and by rules about the code. |
 | **Deathmatch** | 930 quick drills that unlock as you finish lesson steps: predict the output, fill the blank, spot the bug, will it compile, pick one, and a "boss rep" program to write every 8th rep. Four modes: one life, three lives, spaced review, and interview prep. |
 | **Daily challenge and placement quiz** | The same drill for everyone on a given date, and a quiz that lets you skip the modules you already know. |
 | **Projects** | Four larger programs built over six milestones each: a text adventure, a loan desk, the Game of Life and a calculator. Each milestone starts from your own code that passed the one before. |

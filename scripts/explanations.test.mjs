@@ -2,7 +2,8 @@
 // packages and files; of part 12: type parameters, lists and hash maps of your own, Random and
 // two-dimensional arrays; of parts 13 and 14: JavaFX, with Java Arena's practice version of it (charts, images, and
 // 14.3's game: shapes, keys, AnimationTimer, Point2D, collisions); of 14.4: databases and libraries; and of the extra modules 55 to 59: records, switch, sealed types, patterns, text blocks, var, recursion and linked structures. Each diagnostic is javac's own (the same on the JDK and in the browser, as the
-// fidelity suite checks), rebuilt here from its code, place and message. Run: npm run test:unit
+// fidelity suite checks), rebuilt here from its code, place and message. The last tests are of module 1's mistakes
+// in a program's frame (the class and the main method), which a program written from an empty editor can have. Run: npm run test:unit
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -2434,4 +2435,66 @@ test("extra crashes: a null link of a class that isn't a list or a tree keeps th
 test("extra: getFirst() on a generic record names its accessor", () => {
   const files = program({ "Main.java": ["public class Main {", "    record Pair<A, B>(A first, B second) {}", "    public static void main(String[] args) {", '        Pair<String, Integer> p = new Pair<>("a", 1);', "        System.out.println(p.getFirst());", "    }", "}"] });
   has(explain(files, "Main.java", 5, ".getFirst", NOT_FOUND_CALL, "cannot find symbol\n  symbol:   method getFirst()\n  location: variable p of type Pair<String,Integer>"), "Pair is a record", "p.first(), not p.getFirst()");
+});
+
+// ---------------------------------------------------------------- the frame of a program (modules 1 to 3)
+
+const EXPECTED = "compiler.err.expected";
+const ILLEGAL_TYPE = "compiler.err.illegal.start.of.type";
+const OUTSIDE = "compiler.err.expected4";
+const OUTSIDE_MESSAGE = "class, interface, enum, or record expected";
+
+test("a statement directly inside the class: both of javac's messages say it belongs in the main method", () => {
+  const files = program({ "Main.java": ["public class Main {", "", '        System.out.println("The frame is mine now.");', "", "}"] });
+  for (const note of [explain(files, "Main.java", 3, "(", EXPECTED, "<identifier> expected"), explain(files, "Main.java", 3, '"The', ILLEGAL_TYPE, "illegal start of type")])
+    has(note, "directly inside the class", "has to be inside a method", "public static void main(String[] args) {");
+  // The same for a statement after a main method that was closed too early, and for a value given to a variable.
+  const early = program({ "Main.java": ["public class Main {", "    public static void main(String[] args) {", "    }", '    System.out.println("Hi");', "    count = 5;", "}"] });
+  has(explain(early, "Main.java", 4, "(", EXPECTED, "<identifier> expected"), "directly inside the class", "after its { and before its }");
+  has(explain(early, "Main.java", 5, "=", EXPECTED, "<identifier> expected"), "directly inside the class");
+});
+
+test("an <identifier> expected that isn't a stray statement keeps the general note", () => {
+  const files = program({ "Main.java": ["public class Main {", "    public static void greet(String) {", "    }", "}"] });
+  has(explain(files, "Main.java", 2, ")", EXPECTED, "<identifier> expected"), "Check for a missing bracket, parenthesis or semicolon");
+});
+
+test("a line outside the class, and one closing brace too many", () => {
+  const bare = program({ "Main.java": ['System.out.println("Hi");'] });
+  has(explain(bare, "Main.java", 1, "System", OUTSIDE, OUTSIDE_MESSAGE), "outside the class", "public class Main {", "inside the main method");
+  const extra = program({ "Main.java": ["public class Main {", "    public static void main(String[] args) {", "    }", "}", "}"] });
+  has(explain(extra, "Main.java", 5, "}", OUTSIDE, OUTSIDE_MESSAGE), "nothing left to close", "every { needs exactly one }");
+});
+
+test("a method outside the class isn't explained as a preview feature", () => {
+  const files = program({ "Main.java": ["public class Main {", "}", "public static void main(String[] args) {", "}"] });
+  const note = explain(files, "Main.java", 3, "void", "compiler.err.preview.feature.disabled.plural", "unnamed classes are a preview feature and are disabled by default.\n  (use --enable-preview to enable unnamed classes)");
+  has(note, "This method is outside the class", "public class Main { comes before it", "the class's closing brace } comes after it");
+  // A variable outside the class gets the same message from javac.
+  const variable = program({ "Main.java": ["int count = 0;", "public class Main {", "}"] });
+  has(explain(variable, "Main.java", 1, "count", "compiler.err.preview.feature.disabled.plural", "unnamed classes are a preview feature and are disabled by default.\n  (use --enable-preview to enable unnamed classes)"), "This line is outside the class");
+});
+
+test("in a class of its own, the notes name that class and don't send a statement to main", () => {
+  const files = program({ "Main.java": ["public class Main {", "}"], "Book.java": ["public class Book {", "    private int pages;", "    pages = 5;", '    System.out.println("x");', "}", "import java.util.List;", "int extra = 1;"] });
+  const note = explain(files, "Book.java", 4, "(", EXPECTED, "<identifier> expected");
+  has(note, "directly inside the class", "one of the class's methods (or its constructor)");
+  assert.ok(!note.includes("main"), note);
+  has(explain(files, "Book.java", 6, "import", OUTSIDE, OUTSIDE_MESSAGE), "An import goes at the very top of the file");
+  has(explain(files, "Book.java", 7, "extra", "compiler.err.preview.feature.disabled.plural", "unnamed classes are a preview feature and are disabled by default.\n  (use --enable-preview to enable unnamed classes)"), "public class Book { comes before it");
+});
+
+test("a keyword of the frame with a capital letter", () => {
+  const upper = program({ "Main.java": ["Public class Main {", "    public Static void main(String[] args) {", "    }", "}"] });
+  has(explain(upper, "Main.java", 1, "Public", OUTSIDE, OUTSIDE_MESSAGE), "lower case: public, not Public");
+  has(explain(upper, "Main.java", 2, " void", EXPECTED, "<identifier> expected"), "lower case: static, not Static");
+  // In text, a capital letter is fine: the note is about the code.
+  const text = program({ "Main.java": ["public class Main {", '    System.out.println("Static and Public");', "}"] });
+  has(explain(text, "Main.java", 2, "(", EXPECTED, "<identifier> expected"), "directly inside the class");
+});
+
+test("an import inside the class, and string with a small s", () => {
+  const files = program({ "Main.java": ["public class Main {", "    import java.util.Scanner;", "    public static void main(string[] args) {", "    }", "}"] });
+  has(explain(files, "Main.java", 2, "import", ILLEGAL_TYPE, "illegal start of type"), "An import goes at the very top of the file, above the class");
+  has(explain(files, "Main.java", 3, "string", "compiler.err.cant.resolve.location", "cannot find symbol\n  symbol:   class string\n  location: class Main"), "String starts with a capital S");
 });

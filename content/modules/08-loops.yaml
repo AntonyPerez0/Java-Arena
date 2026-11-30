@@ -84,7 +84,7 @@ steps:
         hidden: true
     more:
       - task: |
-          A lift reads floor numbers. For each one it prints `Going to floor X`, until the number is 0: then it prints `Back on the ground floor` and stops. Use a `while (true)` loop and leave it with `break`. For the input `3`, `5` and `0` the program prints:
+          A lift reads floor numbers. For each one it prints `Going to floor X`, until the number is 0: then it prints `Back on the ground floor` and stops. The loop that reads and prints the floors is written, but nothing ends it yet. Add the check that leaves the loop with `break` when the floor is 0, and print the last line after the loop. For the input `3`, `5` and `0` the program prints:
 
           ```
           Going to floor 3
@@ -97,7 +97,13 @@ steps:
           public class Main {
               public static void main(String[] args) {
                   Scanner scanner = new Scanner(System.in);
+                  while (true) {
+                      int floor = Integer.valueOf(scanner.nextLine());
+                      // Leave the loop here when the floor is 0.
 
+                      System.out.println("Going to floor " + floor);
+                  }
+                  // Print the last line here.
               }
           }
         solution: |
@@ -117,8 +123,8 @@ steps:
               }
           }
         hints:
-          - Read the number inside the loop, so each round reads a new one.
-          - "Check for 0 right after reading and `break`; the last line goes after the loop."
+          - "The check comes right after the floor is read, before the line that prints it: `if (floor == 0) {`, with `break;` inside its block."
+          - "`Back on the ground floor` is printed once, after the loop's closing brace: that's where `break` jumps to."
         require:
           - pattern: while\s*\(\s*true\s*\)
             message: "Use a `while (true)` loop."
@@ -234,7 +240,7 @@ steps:
 
       A loop often starts with its checks, each ending in `break` or `continue`, and then does the real work for the input that got through them.
 
-      **Your turn:** read test scores until `-1`. A score above 100 is a typing mistake: print `Invalid score` and skip it with `continue`. Print every other score as `Score: X`. For the input `85`, `120`, `70` and `-1` the program prints:
+      **Your turn:** this program reads test scores until `-1` and prints each one as `Score: X`. A score above 100 is a typing mistake: add a check that prints `Invalid score` for it and skips the rest of the round with `continue`. For the input `85`, `120`, `70` and `-1` the program prints:
 
       ```
       Score: 85
@@ -247,7 +253,15 @@ steps:
       public class Main {
           public static void main(String[] args) {
               Scanner scanner = new Scanner(System.in);
+              while (true) {
+                  int score = Integer.valueOf(scanner.nextLine());
+                  if (score == -1) {
+                      break;
+                  }
+                  // Skip a score above 100 here.
 
+                  System.out.println("Score: " + score);
+              }
           }
       }
     solution: |
@@ -270,8 +284,8 @@ steps:
           }
       }
     hints:
-      - "First check for `-1` and `break`. Then check for a score over 100."
-      - "Inside the second `if`: print `Invalid score`, then `continue;`"
+      - "The new `if` goes after the check for `-1` and before the line that prints the score."
+      - "Inside it: print `Invalid score`, then `continue;`"
     require:
       - pattern: \bcontinue\s*;
         message: "Skip invalid scores with `continue`."
@@ -293,7 +307,7 @@ steps:
         hidden: true
     more:
       - task: |
-          Read numbers until 0. Skip negative numbers with `continue`, without printing anything, and print the square of every positive one. For the input `3`, `-2`, `4` and `0` the program prints:
+          This program reads numbers until 0, but does nothing with them yet. Skip negative numbers with `continue`, without printing anything, and print the square of every positive one. For the input `3`, `-2`, `4` and `0` the program prints:
 
           ```
           9
@@ -305,7 +319,14 @@ steps:
           public class Main {
               public static void main(String[] args) {
                   Scanner scanner = new Scanner(System.in);
+                  while (true) {
+                      int number = Integer.valueOf(scanner.nextLine());
+                      if (number == 0) {
+                          break;
+                      }
+                      // Skip a negative number, and print the square of any other.
 
+                  }
               }
           }
         solution: |
@@ -327,8 +348,8 @@ steps:
               }
           }
         hints:
-          - "The negative case only needs `continue;`: nothing is printed."
-          - The square is the number times itself.
+          - "The negative case only needs `continue;` inside an `if`: nothing is printed."
+          - "After that `if`, print the square: the number times itself."
         require:
           - pattern: \bcontinue\s*;
             message: "Skip negative numbers with `continue`."
@@ -509,7 +530,7 @@ steps:
         hidden: true
     more:
       - task: |
-          The secret number is 42. Read guesses until one is right, then print how many guesses it took, the right one included. For the input `10`, `50` and `42` the program prints:
+          The secret number is 42. This program reads guesses until one is right. Make it count them: create a counter before the loop, add one for every guess, the right one included, and print the count after the loop. For the input `10`, `50` and `42` the program prints:
 
           ```
           You needed 3 guesses
@@ -520,7 +541,17 @@ steps:
           public class Main {
               public static void main(String[] args) {
                   Scanner scanner = new Scanner(System.in);
+                  // Create the counter here.
 
+                  while (true) {
+                      int guess = Integer.valueOf(scanner.nextLine());
+                      // Count the guess here.
+
+                      if (guess == 42) {
+                          break;
+                      }
+                  }
+                  // Print how many guesses it took.
               }
           }
         solution: |
@@ -541,8 +572,9 @@ steps:
               }
           }
         hints:
-          - The right guess counts too, so add one to the counter before checking whether it's right.
-          - "Print the count after the loop."
+          - "The counter is created once, above the `while` line: `int guesses = 0;`"
+          - The right guess counts too, so add one to the counter before the check that leaves the loop.
+          - "Print the count after the loop: `\"You needed \" + guesses + \" guesses\"`."
         tests:
           - stdin: |
               10
@@ -653,7 +685,7 @@ steps:
 
       A loop can keep several of these at once, such as a count and a sum, each in its own variable made before the loop.
 
-      **Your turn:** read the lengths of your runs in kilometres until `0`, and print the total distance. For the input `5`, `10`, `8` and `0` the program prints:
+      **Your turn:** this program reads the lengths of your runs in kilometres until `0`, but forgets each one at once. Make it add them up: create a total before the loop, add each run to it inside the loop, and print the total after the loop. For the input `5`, `10`, `8` and `0` the program prints:
 
       ```
       Total: 23 km
@@ -664,7 +696,17 @@ steps:
       public class Main {
           public static void main(String[] args) {
               Scanner scanner = new Scanner(System.in);
+              // Create the total here.
 
+              while (true) {
+                  int run = Integer.valueOf(scanner.nextLine());
+                  if (run == 0) {
+                      break;
+                  }
+                  // Add the run to the total here.
+
+              }
+              // Print the total here.
           }
       }
     solution: |
@@ -685,8 +727,8 @@ steps:
           }
       }
     hints:
-      - "`int total = 0;` before the loop; `total += run;` inside it."
-      - Print the total after the loop.
+      - "`int total = 0;` before the loop; `total += run;` inside it, after the check for 0."
+      - "Print the total after the loop: `\"Total: \" + total + \" km\"`."
     tests:
       - stdin: |
           5
@@ -701,7 +743,7 @@ steps:
         hidden: true
     more:
       - task: |
-          Read donations until `0`. Print how many donations there were and their total. For the input `20`, `5`, `50` and `0` the program prints:
+          This program reads donations until `0`. Make it print how many donations there were and their total: that takes two variables before the loop, two lines inside it and one print after it. For the input `20`, `5`, `50` and `0` the program prints:
 
           ```
           3 donations, 75 in total
@@ -712,7 +754,17 @@ steps:
           public class Main {
               public static void main(String[] args) {
                   Scanner scanner = new Scanner(System.in);
+                  // Create a count and a total here.
 
+                  while (true) {
+                      int donation = Integer.valueOf(scanner.nextLine());
+                      if (donation == 0) {
+                          break;
+                      }
+                      // Count the donation and add it to the total here.
+
+                  }
+                  // Print the count and the total here.
               }
           }
         solution: |
@@ -735,8 +787,8 @@ steps:
               }
           }
         hints:
-          - Two variables before the loop, a count and a total.
-          - "Each round adds one to the count and the donation to the total."
+          - Two variables before the loop, a count and a total, both starting at 0.
+          - "Each round adds one to the count and the donation to the total: `count++;` and `total += donation;`"
         tests:
           - stdin: |
               20
@@ -858,7 +910,7 @@ steps:
       - `(double) sum / count` turns the sum into a `double` before dividing, so the decimals are kept (module 4 showed why).
       - With no numbers at all, `count` is 0, and there's no average to show. The `if` checks for that before dividing.
 
-      **Your turn:** read ratings from 1 to 5 until `0` (there's always at least one rating), and print their average. For the input `4`, `5`, `3` and `0` the program prints:
+      **Your turn:** this program reads ratings from 1 to 5 until `0` (there's always at least one rating), and counts and adds them up as it goes. Calculate their average after the loop, and print it. For the input `4`, `5`, `3` and `0` the program prints:
 
       ```
       Average rating: 4.0
@@ -869,7 +921,17 @@ steps:
       public class Main {
           public static void main(String[] args) {
               Scanner scanner = new Scanner(System.in);
-
+              int count = 0;
+              int sum = 0;
+              while (true) {
+                  int rating = Integer.valueOf(scanner.nextLine());
+                  if (rating == 0) {
+                      break;
+                  }
+                  count++;
+                  sum += rating;
+              }
+              // Calculate the average and print it here.
           }
       }
     solution: |
@@ -893,8 +955,8 @@ steps:
           }
       }
     hints:
-      - A count and a sum in the loop, like the donations challenge.
-      - "After the loop: `double average = (double) sum / count;`"
+      - "When the loop has ended, `sum` holds the total of the ratings and `count` how many there were."
+      - "`double average = (double) sum / count;` The cast keeps the decimals of the division."
     tests:
       - stdin: |
           4
@@ -912,7 +974,7 @@ steps:
         hidden: true
     more:
       - task: |
-          Read temperatures until `-999`. Print the average of the ones above 0 as `Average of warm days: X`, or `No warm days` when there were none. For the input `12`, `-3`, `7` and `-999` the program prints:
+          This program reads temperatures until `-999`, and counts and adds up the ones above 0. After the loop, print their average as `Average of warm days: X`, or `No warm days` when there were none. For the input `12`, `-3`, `7` and `-999` the program prints:
 
           ```
           Average of warm days: 9.5
@@ -923,7 +985,19 @@ steps:
           public class Main {
               public static void main(String[] args) {
                   Scanner scanner = new Scanner(System.in);
-
+                  int count = 0;
+                  int sum = 0;
+                  while (true) {
+                      int temperature = Integer.valueOf(scanner.nextLine());
+                      if (temperature == -999) {
+                          break;
+                      }
+                      if (temperature > 0) {
+                          count++;
+                          sum += temperature;
+                      }
+                  }
+                  // Print the average of the warm days here, or that there were none.
               }
           }
         solution: |
@@ -952,8 +1026,8 @@ steps:
               }
           }
         hints:
-          - Count and sum only the temperatures above 0.
-          - "After the loop, check `count == 0` before dividing."
+          - "After the loop, check `count == 0` before dividing: with no warm days there is nothing to divide by."
+          - "In the `else`, print the label and `(double) sum / count`."
         tests:
           - stdin: |
               12

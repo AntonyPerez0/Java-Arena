@@ -20,7 +20,12 @@ const LAMBDA_IN_GENERIC_CALL = /cannot infer type-variable\(s\)[^\n]*\n\s*\(argu
 const RULES: Rule[] = [
   { code: "compiler.err.expected", when: /^'\{' expected/, explain: recordExtends },
   { code: "compiler.err.expected", when: /^';' expected/, explain: () => "Java needs a semicolon ; at the end of this statement. Look at the end of the line the arrow points to (or the line before it)." },
+  { code: "compiler.err.expected", when: /^<identifier> expected/, explain: capitalKeyword },
+  { code: "compiler.err.expected", when: /^<identifier> expected/, explain: statementInClass },
   { code: "compiler.err.expected", explain: (d) => `Java expected ${quoted(d.message) ? `'${quoted(d.message)}'` : "something else"} here. Check for a missing bracket, parenthesis or semicolon just before the arrow.` },
+  { code: "compiler.err.expected4", explain: capitalKeyword },
+  { code: "compiler.err.expected4", explain: outsideClass },
+  { code: "compiler.err.preview.feature.disabled.plural", when: /^unnamed classes are a preview feature/, explain: memberOutsideClass },
   { code: "compiler.err.expected3", explain: () => "Java expected a different symbol here. Check for a missing bracket, parenthesis or semicolon just before the arrow." },
   { code: "compiler.err.cant.resolve.location", when: /location: variable \w+ of type Object$/m, explain: objectHasNo },
   { code: "compiler.err.cant.resolve.location.args", when: /location: variable \w+ of type Object$/m, explain: objectHasNo },
@@ -41,6 +46,7 @@ const RULES: Rule[] = [
   { code: "compiler.err.cant.resolve.location", when: /symbol:\s+variable [\w$]+\n\s*location: (?:class|interface) /, explain: fxMethodAsVariableAfterCall },
   { code: "compiler.err.cant.resolve.location", when: /symbol:\s+variable [\w$]+\n\s*location: variable /, explain: fxMethodAsVariable },
   { code: "compiler.err.cant.resolve.location", when: /symbol:\s+variable/, explain: () => "Java doesn't know a variable with this name here. Check the spelling (upper and lower case matter) and that the variable was created before this line, inside the same block { }." },
+  { code: "compiler.err.cant.resolve.location", when: /symbol:\s+class string\n/, explain: () => "String starts with a capital S. Java's own classes, such as String, System and Scanner, all start with a capital letter." },
   { code: "compiler.err.cant.resolve.location", when: /symbol:\s+class/, explain: () => "Java doesn't know a class with this name. Check the spelling and capital letters, and whether it needs an import at the top of the file." },
   { code: "compiler.err.doesnt.exist", when: /^package system does not exist/, explain: () => "System needs a capital S. With a small s, Java reads system as the name of a package (a folder of classes), and there is no such package." },
   { code: "compiler.err.doesnt.exist", when: /^package javafx\b/, explain: fxPackage },
@@ -223,6 +229,8 @@ const RULES: Rule[] = [
   { code: "compiler.err.unreported.exception.need.to.catch.or.throw", explain: unreported },
   { code: "compiler.err.unreported.exception.need.to.catch.or.throw", explain: () => "This can throw a checked exception, so Java insists you handle it: wrap it in try { ... } catch (...) { ... }, or add throws ... to the method header." },
   { code: "compiler.err.illegal.start.of.expr", explain: () => "Something here isn't a valid start of an expression. Often a bracket or parenthesis is missing earlier, or a method was declared inside another method." },
+  { code: "compiler.err.illegal.start.of.type", explain: capitalKeyword },
+  { code: "compiler.err.illegal.start.of.type", explain: statementInClass },
   { code: "compiler.err.illegal.start.of.type", explain: () => "Java didn't expect this here. Check for a missing or extra bracket around this line." },
   { code: "compiler.err.not.stmt", explain: valueInSwitch },
   { code: "compiler.err.not.stmt", explain: () => "This isn't a complete statement on its own. Perhaps it should be assigned to a variable or printed, or = was mixed up with ==." },
@@ -391,6 +399,51 @@ function atCaret(d: Diagnostic): { line: string; at: string } | null {
   const lines = d.formatted.split("\n");
   const i = lines.findIndex((l, k) => k > 1 && /^[ \t]*\^$/.test(l));
   return i < 0 ? null : { line: lines[i - 1], at: lines[i - 1].slice(lines[i].indexOf("^")) };
+}
+
+const MAIN_LINE = "public static void main(String[] args) {";
+/** The first line of the class a file holds: "public class Main {" for Main.java. */
+const classLine = (d: Diagnostic) => `public class ${fileName(d.file).replace(/\.java$/, "") || "Main"} {`;
+const isMainFile = (d: Diagnostic) => fileName(d.file) === "Main.java";
+
+/** The words of a program's frame that beginners give a capital letter (Public, Static, Import...), in lower case. */
+const FRAME_KEYWORDS = /\b(Public|Private|Static|Import|Class(?=\s+[\w$]+\s*\{))\b/;
+
+/** A frame keyword written with a capital letter on the line javac showed: "Public class Main {", "public Static void main". */
+function capitalKeyword(d: Diagnostic): string | null {
+  const word = FRAME_KEYWORDS.exec(codeOnly(atCaret(d)?.line ?? ""))?.[1];
+  return word ? `Java's keywords are written in lower case: ${word.toLowerCase()}, not ${word}. With a capital letter, Java reads ${word} as a name it doesn't know.` : null;
+}
+
+/**
+ * A statement or an import directly inside a class, where only methods and variables can stand:
+ * "<identifier> expected" at the ( of System.out.println("Hi"); and "illegal start of type" after it.
+ */
+function statementInClass(d: Diagnostic): string | null {
+  const line = codeOnly(atCaret(d)?.line ?? "").trim();
+  if (/^import\b/.test(line)) return "An import goes at the very top of the file, above the class. Move this line there, before public class.";
+  // A call that stands alone, such as System.out.println("Hi"); or scanner.nextLine(); javac reads
+  // the dotted name as a type and then misses the name of a variable or a method.
+  // Or a value given to a variable that exists already: count = 5;
+  if (!/^[\w$]+(?:\s*\.\s*[\w$]+)*\s*\(.*\)\s*;?$/.test(line) && !/^[\w$]+\s*=[^=].*;$/.test(line)) return null;
+  const where = isMainFile(d)
+    ? `Put it between the braces of the main method: ${MAIN_LINE} ... }. If the main method is there, check that this line comes after its { and before its }.`
+    : "Put it between the braces of one of the class's methods (or its constructor), and check that the method's closing brace } doesn't come before this line.";
+  return `This statement is directly inside the class, and a statement has to be inside a method. ${where}`;
+}
+
+/** "class, interface, enum, or record expected": something outside every class, or one closing brace too many. */
+function outsideClass(d: Diagnostic): string | null {
+  const line = codeOnly(atCaret(d)?.line ?? "").trim();
+  if (/^\}/.test(line)) return "This closing brace } has nothing left to close: the class has already ended above it. Count the braces: every { needs exactly one }. (If an earlier line has an error too, fix that one first: it can cause this one.)";
+  if (/^import\b/.test(line)) return "An import goes at the very top of the file, above the class. Move this line there, before public class.";
+  return `This line is outside the class, and everything in a Java program goes inside a class. Start the file with ${classLine(d)}, end it with the class's closing brace }, and put this line between them${isMainFile(d) ? " (a statement goes inside the main method)" : ""}.`;
+}
+
+/** "unnamed classes are a preview feature": a method or a variable outside every class, which Java 21 reads as the start of a class without a name. */
+function memberOutsideClass(d: Diagnostic): string | null {
+  const what = /\)\s*(?:throws\b[^{]*)?\{?\s*$/.test(codeOnly(atCaret(d)?.line ?? "").trim()) ? "This method" : "This line";
+  return `${what} is outside the class, and everything in a Java program goes between the braces of a class. Check that ${classLine(d)} comes before it, and that the class's closing brace } comes after it, as the last line of the file. (Java's own message is about a newer way to write programs, which Java 21 doesn't use.)`;
 }
 
 /** A method's name and parameters on a line that declares it. */

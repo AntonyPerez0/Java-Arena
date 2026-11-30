@@ -479,15 +479,18 @@ const lessonSession = await newPage();
     const out = await check(page);
     expect(out.includes('All tests passed'), out);
   });
-  await test('a code challenge: write a whole program; Ctrl+Enter checks', async () => {
+  await test('a code challenge: write a statement in the frame; Ctrl+Enter checks', async () => {
     await page.click('.banner-pass.big button');
-    await setCode(page, '// Write the whole program below this line.\n' + MAIN('        System.out.println("Ready, set, code!")'));
+    // The first step never starts from an empty editor: the frame is given, with a place for the statement.
+    const seed = await editorText(page);
+    expect(seed.includes('public class Main {') && seed.includes('public static void main(String[] args) {') && seed.includes('// Write your statement on the next line.'), `the starter code has the frame: ${seed}`);
+    await setCode(page, MAIN('        // Write your statement on the next line.\n        System.out.println("Ready, set, code!")'));
     await page.keyboard.press('Control+Enter');
     await page.waitForFunction(() => document.querySelector('.results')?.textContent?.includes("didn't compile"), null, { timeout: 120_000 });
     const out = await page.locator('.results').innerText();
     expect(out.includes("';' expected") && /line 4/i.test(out) && out.includes('semicolon'), out);
     expect((await page.locator('.cm-lint-marker-error').count()) > 0, 'the editor marks the line');
-    await setCode(page, '// Write the whole program below this line.\n' + MAIN('        System.out.println("Ready, set, code!");'));
+    await setCode(page, MAIN('        // Write your statement on the next line.\n        System.out.println("Ready, set, code!");'));
     const passed = await check(page);
     expect(passed.includes('All tests passed'), passed);
     expect((await page.locator('.banner-pass.big').innerText()).includes('Step complete'), 'the step is complete');
@@ -500,7 +503,7 @@ const lessonSession = await newPage();
     expect((await page.locator('.steplist li.done').count()) === 1, 'one step done');
     await page.goto(BASE + 'learn/');
     await page.locator('.module-live').first().waitFor();
-    expect((await page.locator('.module-live').first().innerText()).includes('1/5'), 'course page shows 1 of 5 steps');
+    expect((await page.locator('.module-live').first().innerText()).includes('1/6'), 'course page shows 1 of 6 steps');
     await page.goto(BASE + 'learn/printing/first-program/');
     // The pre-rendered page has the challenge tabs too; the workbench only exists once the app runs.
     await page.locator('.workbench').waitFor();
@@ -3634,7 +3637,7 @@ function seedRandom(ctx, seed = 20260930) {
 await test('Deathmatch: a finished step unlocks its drills; right answers of every type build the streak', async () => {
   const { ctx, page, errors } = await newPage();
   // The printing module finished (its drills are open); boss reps off for the instant types first.
-  const steps = Object.fromEntries(['printing-first-program', 'printing-several-lines', 'printing-print-and-println', 'printing-comments', 'printing-compiler-errors'].map((id) => [id, { done: true, challenges: {} }]));
+  const steps = Object.fromEntries(['printing-first-program', 'printing-several-lines', 'printing-print-and-println', 'printing-comments', 'printing-compiler-errors', 'printing-whole-program'].map((id) => [id, { done: true, challenges: {} }]));
   await ctx.addInitScript((st) => localStorage.getItem('java-arena-v1') || localStorage.setItem('java-arena-v1', JSON.stringify(st)), practiceState({ state: { steps }, settings: { boss: false } }));
   // A seeded Math.random picks the same 12 drills every run, so the check for four types can't
   // fail by chance (unseeded, it failed about one run in a hundred).

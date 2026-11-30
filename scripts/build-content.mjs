@@ -5,7 +5,8 @@
 // reference JDK (Eclipse Temurin 21.0.10+7, or JAVA_HOME). The expected outputs the site grades
 // against come from those real runs, or are checked against them where the author wrote them down,
 // so nothing is hand-typed guesswork. It also checks that starter code doesn't already pass, that
-// every step has three challenges, and that solutions follow their own require/forbid rules.
+// every step has three challenges, that solutions follow their own require/forbid rules, and that
+// the first modules ask for little typing at first and more as they go (scripts/content/ramp.mjs).
 //
 // A project (content/projects/<id>.yaml) is one program built over several milestones: each
 // milestone is checked like a challenge, starting from the previous milestone's model solution,
@@ -50,6 +51,7 @@ import { ANY_CLASSES, drawClassDiagrams, UNDRAWN_CLASSES } from "./content/class
 import { nondeterminism, nondeterministicUses } from "./content/determinism.mjs";
 import { blockKindProblem } from "../src/components/code-blocks.ts";
 import { checkTopics } from "./content/topics.mjs";
+import { rampProblems } from "./content/ramp.mjs";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const CACHE_FILE = path.join(ROOT, "node_modules", ".cache", "java-arena-content.json");
@@ -1192,6 +1194,8 @@ async function buildModules() {
     // One step at a time keeps the compile batches large and the error list in order.
     const built = await Promise.all(data.steps.map((s, i) => buildStep(file, plan, s, i, slugs, ids)));
     for (const s of built) if (s) steps.push(s);
+    // The start of the course grows the typing slowly (a step that failed above is left out of the count).
+    if (steps.length === data.steps.length) errors.push(...rampProblems(file, { number: plan.number, part: plan.part ?? null }, steps));
     out.push({ id: plan.id, number: plan.number, title: plan.title, course: plan.course, part: plan.part ?? null, mooc: plan.mooc ?? [], summary: String(data.summary ?? ""), steps });
   }
   return out;

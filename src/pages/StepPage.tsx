@@ -225,6 +225,7 @@ function StepView({ m, step, takeFocus }: { m: ModuleSummary; step: Step; takeFo
               onChange={(patch) => patchChallenge(step.id, cur, patch)}
               onPass={(info) => onPass(cur, info)}
               report={{ kind: "Lesson step", title: `${m.title}: ${step.title} (challenge ${cur + 1})`, id: `${step.id}#${cur + 1}`, path: stepPath(m, step) }}
+              task={<TaskCard ex={challenges[cur]} task={challenges[cur].task} index={cur} total={challenges.length} inWindow />}
             />
           )}
           <div className="step-nav">

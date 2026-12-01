@@ -24,7 +24,10 @@ function readFolded(): boolean {
  * What the challenge asks for, set apart from the lesson so it's obvious: the task, then the exact
  * output the program must print, with the input it gets, and the files it must write.
  */
-export default function TaskCard({ ex, task, index, total, label = "Challenge" }: { ex: Exercise; task: string; index: number; total: number; label?: string }) {
+export default function TaskCard({ ex, task, index, total, label = "Challenge", inWindow = false }: { ex: Exercise; task: string; index: number; total: number; label?: string; inWindow?: boolean }) {
+  // The copy in the "Full window" (Workbench) has ids of its own, and always shows the example: the
+  // editor's room there doesn't depend on it.
+  const id = (name: string) => (inWindow ? `wide-${name}` : name);
   // Tests that run the learner's JUnit tests on versions of the program.
   const junitTests = ex.tests.filter((t) => t.junit);
   const hiddenBuggy = junitTests.filter((t) => t.hidden && t.outcome === "fail").length;
@@ -42,7 +45,8 @@ export default function TaskCard({ ex, task, index, total, label = "Challenge" }
   const text = shown?.expect ? withoutBlock(task, shown.expect, shown.call) : task;
   // On wide screens the example starts folded, so the editor below gets the room (issue #27). The
   // choice is remembered. Narrow screens scroll the whole page, so there it's always shown.
-  const [folded, setFolded] = useState(readFolded);
+  const [foldedChoice, setFolded] = useState(readFolded);
+  const folded = foldedChoice && !inWindow;
   const toggle = () => {
     setFolded(!folded);
     try {
@@ -54,9 +58,9 @@ export default function TaskCard({ ex, task, index, total, label = "Challenge" }
   const onlyOutput = shown && !shown.call && !shown.stdin && !shown.args?.length && !shown.events && !shown.files && shown.outline == null && !shown.writes;
   const example = onlyOutput ? "the expected output" : "the example and the expected output";
   return (
-    <section className="task-card" aria-labelledby="task-h">
+    <section className="task-card" aria-labelledby={id("task-h")}>
       <div className="task-head">
-        <h2 id="task-h" className="task-title" tabIndex={-1}>
+        <h2 id={id("task-h")} className="task-title" tabIndex={-1}>
           <Target className="icon" aria-hidden="true" /> Your task
         </h2>
         {total > 1 && (
@@ -94,10 +98,12 @@ export default function TaskCard({ ex, task, index, total, label = "Challenge" }
       {ex.kind === "predict" && <p className="task-note">Read the program below and type each line it prints. The answers are what Java really prints for it.</p>}
       {shown && (
         <div className="task-expect" data-folded={folded || undefined}>
-          <button type="button" className="linkish task-fold" aria-expanded={!folded} aria-controls="task-io" onClick={toggle}>
-            <ChevronDown className="icon" aria-hidden="true" /> {folded ? "Show" : "Hide"} {example}
-          </button>
-          <div id="task-io" className={"task-io" + (shown.stdin || shown.call || shown.files || shown.events || shown.args ? " two" : "")}>
+          {!inWindow && (
+            <button type="button" className="linkish task-fold" aria-expanded={!folded} aria-controls="task-io" onClick={toggle}>
+              <ChevronDown className="icon" aria-hidden="true" /> {folded ? "Show" : "Hide"} {example}
+            </button>
+          )}
+          <div id={id("task-io")} className={"task-io" + (shown.stdin || shown.call || shown.files || shown.events || shown.args ? " two" : "")}>
             {shown.call ? (
               <div>
                 <div className="lbl">The check runs</div>

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize2, Minimize2, Play } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Maximize2, Minimize2, Play } from "lucide-react";
 import type { Exercise } from "../content/types";
 import { grade, runOnly, type FreeRun, type GradeResult } from "../grader/grade";
 import { blankMatches, fillTemplate, parseTemplate } from "../grader/assemble.js";
@@ -23,7 +23,24 @@ type Props = {
   onPass: (info: { hintsUsed: number; sawSolution: boolean; code: string }) => void;
   /** What a "Report a problem" issue says (the code and last result are added). */
   report: Omit<ReportInfo, "code" | "result">;
+  /** The task card to show in the "Full window", which covers the page's own. */
+  task?: ReactNode;
 };
+
+/** Whether the task shows in the "Full window": "open" or "closed". Without a choice it shows where it fits beside the editor. */
+const WIDE_TASK_KEY = "java-arena-full-task";
+/** From this width the task sits beside the editor in the "Full window" (the same number as in styles.css). */
+const TASK_BESIDE = "(min-width: 1100px)";
+
+function readTaskOpen(): boolean {
+  try {
+    const choice = localStorage.getItem(WIDE_TASK_KEY);
+    if (choice) return choice === "open";
+  } catch {
+    // Private mode: as without a choice.
+  }
+  return typeof matchMedia === "function" && matchMedia(TASK_BESIDE).matches;
+}
 
 /** A short summary of a result for screen readers; the results panel has the details. */
 function announce(r: GradeResult): string {
@@ -48,7 +65,7 @@ function announceRun(r: FreeRun): string {
 }
 
 /** The editor (or the fill-in code), Check, Run with my input, results, hints and the solution. */
-export default function Workbench({ ex, progress, onChange, onPass, report }: Props) {
+export default function Workbench({ ex, progress, onChange, onPass, report, task }: Props) {
   const isFill = ex.kind === "fill";
   const blanksOf = parseTemplate(ex.seed).blanks as { answer: string; accept: string[] }[];
   const [code, setCode] = useState(progress?.code ?? ex.seed);
@@ -172,13 +189,50 @@ export default function Workbench({ ex, progress, onChange, onPass, report }: Pr
     };
   }, [wide]);
 
+  // The task in the full window (issue #27): beside the editor on a wide screen, above it on a
+  // narrow one, where the editor gives up the room it takes (--task-h). It can be hidden, and the
+  // choice is remembered.
+  const [taskOpen, setTaskOpen] = useState(readTaskOpen);
+  const taskRef = useRef<HTMLDivElement>(null);
+  const toggleTask = () => {
+    setTaskOpen(!taskOpen);
+    try {
+      localStorage.setItem(WIDE_TASK_KEY, taskOpen ? "closed" : "open");
+    } catch {
+      // Private mode: the choice holds until the page is left.
+    }
+  };
+  useEffect(() => {
+    const box = boxRef.current;
+    const el = taskRef.current;
+    if (!wide || !box || !el) return;
+    const measure = () => box.style.setProperty("--task-h", `${el.offsetHeight + parseFloat(getComputedStyle(el).marginBottom || "0")}px`);
+    measure();
+    const seen = new ResizeObserver(measure);
+    seen.observe(el);
+    return () => {
+      seen.disconnect();
+      box.style.removeProperty("--task-h");
+    };
+  }, [wide]);
+
   const wrongBlanks = isFill && result && result.status !== "pass" ? blanksOf.map((b, i) => !blankMatches(b, blanks[i])) : [];
   const waiting = status.state !== "ready";
   const unsupported = !engineSupported();
   const busyLabel = waiting ? (status.state === "loading" && status.stage !== "start" ? `Loading Java ${Math.round((status.loaded / Math.max(status.total, 1)) * 100)}%…` : "Starting Java…") : busy === "run" ? "Running…" : "Checking…";
 
   return (
-    <div className={"workbench" + (wide ? " workbench-wide" : "")} ref={boxRef} data-checks={checks} role={wide ? "dialog" : undefined} aria-modal={wide || undefined} aria-label={wide ? "Your code, full window" : undefined}>
+    <div className={"workbench" + (wide ? " workbench-wide" : "") + (wide && task && taskOpen ? " task-beside" : "")} ref={boxRef} data-checks={checks} role={wide ? "dialog" : undefined} aria-modal={wide || undefined} aria-label={wide ? "Your code, full window" : undefined}>
+      {wide && task && (
+        <div className="wide-task" ref={taskRef}>
+          <button type="button" className="linkish wide-task-toggle" aria-expanded={taskOpen} aria-controls="wide-task-body" onClick={toggleTask}>
+            <ChevronDown className="icon" aria-hidden="true" /> {taskOpen ? "Hide the task" : "Show the task"}
+          </button>
+          <div id="wide-task-body" className="wide-task-body" hidden={!taskOpen}>
+            {task}
+          </div>
+        </div>
+      )}
       {unsupported ? <UnsupportedCard /> : askFirst && <DownloadCard what="Checking your code" />}
       {status.state === "error" && !unsupported && <EngineErrorCard message={status.message} />}
       {isFill ? (
@@ -242,7 +296,7 @@ export default function Workbench({ ex, progress, onChange, onPass, report }: Pr
         </button>
         {!isFill && (
           <button type="button" className="btn btn-ghost expand-btn" ref={expandRef} onClick={() => setWide(!wide)}>
-            {wide ? <Minimize2 className="icon" aria-hidden="true" /> : <Maximize2 className="icon" aria-hidden="true" />} {wide ? "Back to the task" : "Full window"}
+            {wide ? <Minimize2 className="icon" aria-hidden="true" /> : <Maximize2 className="icon" aria-hidden="true" />} {wide ? "Close full window" : "Full window"}
           </button>
         )}
       </div>

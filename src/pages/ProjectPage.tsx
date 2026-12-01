@@ -215,6 +215,7 @@ function ProjectView({ summary, project, takeFocus }: { summary: ProjectSummary;
             onChange={(patch) => patchMilestone(project.id, m.id, patch)}
             onPass={(info) => onPass(cur, info.code)}
             report={{ kind: "Project milestone", title: `${project.title}: ${m.title} (milestone ${cur + 1})`, id: `${project.id}#${m.id}`, path: `/projects/${project.id}/` }}
+            task={<TaskCard ex={ex} task={m.task} index={cur} total={ms.length} label="Milestone" inWindow />}
           />
         </section>
       </div>

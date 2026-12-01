@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Maximize2, Minimize2, Play } from "lucide-react";
 import type { Exercise } from "../content/types";
 import { grade, runOnly, type FreeRun, type GradeResult } from "../grader/grade";
@@ -202,7 +202,10 @@ export default function Workbench({ ex, progress, onChange, onPass, report, task
       // Private mode: the choice holds until the page is left.
     }
   };
-  useEffect(() => {
+  // Measured as soon as the task opens or hides, in the same step, so the editor is never laid out
+  // at its old height with Check pushed off the screen; the observer follows what changes the
+  // task's height later, such as a narrower window or an image that loads.
+  useLayoutEffect(() => {
     const box = boxRef.current;
     const el = taskRef.current;
     if (!wide || !box || !el) return;
@@ -214,7 +217,7 @@ export default function Workbench({ ex, progress, onChange, onPass, report, task
       seen.disconnect();
       box.style.removeProperty("--task-h");
     };
-  }, [wide]);
+  }, [wide, taskOpen]);
 
   const wrongBlanks = isFill && result && result.status !== "pass" ? blanksOf.map((b, i) => !blankMatches(b, blanks[i])) : [];
   const waiting = status.state !== "ready";

@@ -896,6 +896,8 @@ await test('Full window: the editor, its buttons and the results cover the page,
   await card.waitFor();
   // A narrow window: the task is above the editor, which gives up its room, so Check stays on screen.
   await page.setViewportSize({ width: 800, height: 700 });
+  // The editor follows the task's new height once the browser has laid the narrower window out.
+  await page.waitForFunction(() => document.querySelector('#check').getBoundingClientRect().bottom <= innerHeight, null, { timeout: 5000 }).catch(() => {});
   const stacked = await page.evaluate(() => {
     const box = (s) => document.querySelector(s).getBoundingClientRect();
     return { task: box('.wide-task .task-card').bottom, editorTop: box('.workbench-wide .cm-editor').top, editor: box('.workbench-wide .cm-editor').height, check: box('#check').bottom, sideways: document.querySelector('.workbench-wide').scrollWidth > document.querySelector('.workbench-wide').clientWidth };
@@ -936,7 +938,13 @@ await test('Full window: the editor, its buttons and the results cover the page,
     });
   const closed = await measure();
   expect(!closed.shown && closed.editor > 450 && closed.check <= 844 && !closed.sideways, `a phone's full window: ${JSON.stringify(closed)}`);
-  await small.locator('.wide-task-toggle').click();
+  // Read before the browser's next layout pass: the editor has its new height as soon as the
+  // click is handled, so Check isn't pushed off the screen in between.
+  const atOnce = await phone.page.evaluate(() => {
+    document.querySelector('.wide-task-toggle').click();
+    return new Promise((done) => requestAnimationFrame(() => done(document.querySelector('#check').getBoundingClientRect().bottom)));
+  });
+  expect(Math.abs(atOnce - closed.check) <= 1, `Check moved when the task opened: ${atOnce}, from ${closed.check}`);
   await small.locator('.wide-task .task-card').waitFor();
   const open = await measure();
   expect(open.shown && open.editor >= 190 && Math.abs(open.check - closed.check) <= 1 && !open.sideways, `a phone's full window with the task: ${JSON.stringify(open)}`);

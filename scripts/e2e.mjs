@@ -862,7 +862,7 @@ await test('a class diagram in a lesson: drawn, with a text version; axe passes 
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });
-await test('Full window: the editor, its buttons and the results cover the page, the rest can\'t be reached, and it closes back to the task', async () => {
+await test('Full window: the editor, its buttons and the results cover the page, the rest can\'t be reached, and it closes back to the page', async () => {
   const { ctx, page, errors } = await newPage();
   await page.goto(BASE + 'learn/streams/lambdas/');
   await lessonReady(page);
@@ -873,6 +873,40 @@ await test('Full window: the editor, its buttons and the results cover the page,
   const room = await page.evaluate(() => ({ editor: document.querySelector('.cm-editor').getBoundingClientRect().height, check: document.querySelector('#check').getBoundingClientRect().bottom, focus: !!document.activeElement?.closest('.cm-content'), inert: document.querySelector('.topbar').inert && document.querySelector('.task-card').inert }));
   expect(room.editor > 700 && room.check <= 900 && room.focus && room.inert, `full window: ${JSON.stringify(room)}`);
   await axe(page, 'a challenge in a full window');
+  // The task is in the full window too (issue #27), beside the editor on a wide screen, with ids of its own.
+  const card = wide.locator('.wide-task .task-card');
+  const inWindow = await card.innerText();
+  expect(inWindow.includes('printLongTitles') && /expected output/i.test(inWindow) && inWindow.includes('Middlemarch'), `the task in the full window: ${inWindow}`);
+  const sides = await page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    return { task: box('.wide-task .task-card').right, editor: box('.workbench-wide .cm-editor').left, ids: ['task-h', 'wide-task-h', 'task-io', 'wide-task-io'].map((id) => document.querySelectorAll(`[id="${id}"]`).length).join() };
+  });
+  expect(sides.task <= sides.editor && sides.ids === '1,1,1,1', `the task beside the editor: ${JSON.stringify(sides)}`);
+  // "Hide the task" gives the editor the whole width, and the choice is remembered.
+  const taskToggle = wide.locator('.wide-task-toggle');
+  await taskToggle.click();
+  expect(!(await card.isVisible()) && (await taskToggle.innerText()).includes('Show the task') && (await taskToggle.getAttribute('aria-expanded')) === 'false', 'the task is hidden');
+  const alone = await page.evaluate(() => ({ editor: document.querySelector('.workbench-wide .cm-editor').getBoundingClientRect(), check: document.querySelector('#check').getBoundingClientRect().bottom, saved: localStorage.getItem('java-arena-full-task') }));
+  expect(alone.editor.width > 1100 && alone.editor.height > 650 && alone.check <= 900 && alone.saved === 'closed', `without the task: ${JSON.stringify(alone)}`);
+  await toggle.click();
+  await toggle.click();
+  await wide.waitFor();
+  expect(!(await card.isVisible()), 'the task stays hidden the next time');
+  await taskToggle.click();
+  await card.waitFor();
+  // A narrow window: the task is above the editor, which gives up its room, so Check stays on screen.
+  await page.setViewportSize({ width: 800, height: 700 });
+  // The editor follows the task's new height once the browser has laid the narrower window out.
+  await page.waitForFunction(() => document.querySelector('#check').getBoundingClientRect().bottom <= innerHeight, null, { timeout: 5000 }).catch(() => {});
+  const stacked = await page.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    return { task: box('.wide-task .task-card').bottom, editorTop: box('.workbench-wide .cm-editor').top, editor: box('.workbench-wide .cm-editor').height, check: box('#check').bottom, sideways: document.querySelector('.workbench-wide').scrollWidth > document.querySelector('.workbench-wide').clientWidth };
+  });
+  expect(stacked.task <= stacked.editorTop && stacked.editor >= 190 && stacked.check <= 700 && !stacked.sideways, `the task above the editor: ${JSON.stringify(stacked)}`);
+  await axe(page, 'a challenge in a full window, the task above the editor');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await axe(page, 'a challenge in a full window, the task beside the editor');
+  await page.locator('.workbench-wide .cm-content').focus();
   // Escape in the editor only lets the next Tab leave it; the window stays.
   await page.keyboard.press('Escape');
   expect((await wide.count()) === 1, 'Escape in the editor keeps the full window');
@@ -890,6 +924,33 @@ await test('Full window: the editor, its buttons and the results cover the page,
   expect((await wide.count()) === 0, 'Escape outside the editor closes the full window');
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
+  // A phone: the task starts hidden, so the editor has the screen; shown, it leaves Check where it was.
+  const phone = await newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await phone.page.goto(BASE + 'learn/streams/lambdas/');
+  await lessonReady(phone.page);
+  await phone.page.locator('.expand-btn').click();
+  const small = phone.page.locator('.workbench-wide[role="dialog"]');
+  await small.waitFor();
+  const measure = () =>
+    phone.page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      return { shown: !document.querySelector('#wide-task-body').hidden, editor: box('.workbench-wide .cm-editor').height, check: box('#check').bottom, sideways: document.querySelector('.workbench-wide').scrollWidth > document.querySelector('.workbench-wide').clientWidth };
+    });
+  const closed = await measure();
+  expect(!closed.shown && closed.editor > 450 && closed.check <= 844 && !closed.sideways, `a phone's full window: ${JSON.stringify(closed)}`);
+  // Read before the browser's next layout pass: the editor has its new height as soon as the
+  // click is handled, so Check isn't pushed off the screen in between.
+  const atOnce = await phone.page.evaluate(() => {
+    document.querySelector('.wide-task-toggle').click();
+    return new Promise((done) => requestAnimationFrame(() => done(document.querySelector('#check').getBoundingClientRect().bottom)));
+  });
+  expect(Math.abs(atOnce - closed.check) <= 1, `Check moved when the task opened: ${atOnce}, from ${closed.check}`);
+  await small.locator('.wide-task .task-card').waitFor();
+  const open = await measure();
+  expect(open.shown && open.editor >= 190 && Math.abs(open.check - closed.check) <= 1 && !open.sideways, `a phone's full window with the task: ${JSON.stringify(open)}`);
+  await axe(phone.page, 'a challenge in a full window on a phone, with the task');
+  expect(phone.errors.length === 0, phone.errors.join('\n'));
+  await phone.ctx.close();
 });
 await test('a check on the file a program writes: a wrong file shows what it should contain and what the program wrote; the model solution passes', async () => {
   // A challenge of module 43 whose starter program runs but has a bug in what it writes.

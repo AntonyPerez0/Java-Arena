@@ -3958,8 +3958,10 @@ await test('daily challenge: one answer a day, kept after a reload, with the str
   await ctx.close();
 });
 
-await test('placement quiz: the first miss sets the start; skipping unlocks drills and moves Continue', async () => {
+await test('placement quiz: the first miss sets the start; the result is saved when the quiz ends and is still there after a reload (issue #36), with the modules before it skipped, their drills unlocked and Continue moved; the skips can be taken back', async () => {
   const { ctx, page, errors } = await newPage();
+  const course = JSON.parse(readFileSync(new URL('../src/generated/course.json', import.meta.url), 'utf8'));
+  const placed = () => page.evaluate(() => JSON.parse(localStorage.getItem('java-arena-v1') ?? '{}').placed ?? null);
   await page.goto(BASE + 'placement/');
   await page.click('text=Start the quiz');
   // Right, right, then "I don't know" for the rest: start at the third module.
@@ -3971,16 +3973,50 @@ await test('placement quiz: the first miss sets the start; skipping unlocks dril
     else await page.click("text=I don't know this yet");
   }
   await page.locator('text=Your starting point').waitFor();
-  const third = DRILLS.placement[2].module;
+  const skipped = DRILLS.placement.slice(0, 2).map((q) => q.module);
+  const third = course.modules.find((m) => m.id === DRILLS.placement[2].module);
   const result = await page.locator('.narrow').innerText();
-  expect(result.includes('You got 2 of') && result.includes('skipping the 2 modules'), result);
-  await axe(page, 'placement result');
-  await page.click('text=Skip 2 modules and unlock their drills');
+  expect(result.includes('You got 2 of') && result.includes(`Start at ${third.title}`) && result.includes('skipping the 2 modules'), result);
+  // Saved by the quiz's end itself: nothing more is pressed.
   await page.locator('text=their drills are now in Deathmatch').waitFor();
+  await axe(page, 'placement result');
+
+  // A reload: the placement page shows the saved result, not the quiz as if it was never taken.
+  await page.reload();
+  await page.locator('.placement-saved').waitFor();
+  expect(JSON.stringify(await placed()) === JSON.stringify(skipped), `saved after the reload: ${JSON.stringify(await placed())}`);
+  const saved = await page.locator('.placement-saved').innerText();
+  expect(saved.includes(`Your last quiz put your start at ${third.title}`) && saved.includes('the 2 modules before it are marked as skipped'), saved);
+  expect((await page.locator('.placement-saved a.btn-primary').getAttribute('href')).includes(`/learn/${third.id}/`), 'the saved result links to the placed module');
+  expect((await page.locator('text=Take the quiz again').count()) === 1 && (await page.locator('text=Start the quiz').count()) === 0, 'the quiz is offered as a second go');
+  await axe(page, 'placement page with a saved result');
+
+  // The course page: the two modules before the start are marked, and Continue opens the placed module.
   await page.goto(BASE + 'learn/');
   await page.locator('.module-live').first().waitFor();
-  expect((await page.locator('.learn').innerText()).includes('skipped'), 'skipped modules are marked');
-  expect((await page.locator('.page-head a.btn-primary').getAttribute('href')).includes(`/learn/${third}/`), 'Continue goes to the third module');
+  const marked = await page.locator('.module-live', { hasText: 'skipped after the placement quiz' }).evaluateAll((els) => els.map((e) => e.querySelector('a').getAttribute('href')));
+  expect(marked.length === 2 && skipped.every((id, i) => marked[i].endsWith(`/learn/${id}/`)), `skipped modules are marked: ${marked}`);
+  const head = await page.locator('.learn .page-head').innerText();
+  expect(head.includes(`After the placement quiz you start at ${third.title}, and the 2 modules before it are marked as skipped.`) && !head.includes('Already know some Java?'), head);
+  expect((await page.locator('.page-head a.btn-primary').getAttribute('href')).includes(`/learn/${third.id}/`), 'Continue goes to the third module');
+  await axe(page, 'course page with a placement');
+  // The home page starts there too.
+  await page.goto(BASE);
+  const start = page.locator('.hero-actions a.btn-brand', { hasText: `Start with module ${third.number}` });
+  await start.waitFor();
+  expect((await start.getAttribute('href')).endsWith(`/learn/${third.id}/`), 'the home page starts at the placed module');
+  // Deathmatch: the skipped modules' drills are unlocked.
+  await page.goto(BASE + 'deathmatch/');
+  await page.locator('.lobby .rank-card').waitFor();
+  expect(!(await page.locator('.lobby').innerText()).includes('No drills unlocked yet'), 'the skipped modules unlock their drills');
+
+  // The skips taken back, which lasts over a reload as well.
+  await page.goto(BASE + 'placement/');
+  await page.click('text=Stop skipping them');
+  await page.locator('text=Start the quiz').waitFor();
+  await page.reload();
+  await page.locator('text=Start the quiz').waitFor();
+  expect((await page.locator('.placement-saved').count()) === 0 && JSON.stringify(await placed()) === '[]', 'no placement after the skips were taken back');
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });

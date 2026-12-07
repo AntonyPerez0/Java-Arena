@@ -9,6 +9,7 @@ import { useTitle } from "../lib/title";
 import { loadStepPage } from "./editorPages";
 import ExtraTag from "../components/ExtraTag";
 import { moduleFinished } from "../lib/record";
+import { savedPlacement } from "../lib/placement";
 import type { PlannedModule } from "../content/types";
 import type { State } from "../state/store";
 
@@ -32,6 +33,7 @@ export default function Learn() {
   const courses = planByCourse();
   const allLive = modules.length === plan.length;
   const started = Object.keys(s.steps).length > 0;
+  const placement = savedPlacement(modules, s.placed);
   // Fetch the lesson the Continue button opens, so it shows at once.
   useEffect(() => (next ? prefetchStep(next.module.id, next.step.slug, loadStepPage) : undefined), [next?.module.id, next?.step.slug]);
   return (
@@ -44,11 +46,23 @@ export default function Learn() {
             <Link className="btn btn-primary" to={stepPath(next.module, next.step)}>
               {started ? "Continue" : "Start"}: {next.step.title}
             </Link>
-            {!started && (
+            {!started && !placement && (
               <Link className="btn" to="/placement/">
                 Already know some Java? Placement quiz
               </Link>
             )}
+          </p>
+        )}
+        {placement && (
+          <p className="muted small">
+            {placement.start ? (
+              <>
+                After the placement quiz you start at <Link to={modulePath(placement.start)}>{placement.start.title}</Link>, and the {placement.skipped.length === 1 ? "module before it is" : `${placement.skipped.length} modules before it are`} marked as skipped.
+              </>
+            ) : (
+              <>After the placement quiz every module is marked as skipped.</>
+            )}{" "}
+            <Link to="/placement/">See or change your placement</Link>
           </p>
         )}
       </div>

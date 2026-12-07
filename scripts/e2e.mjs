@@ -796,6 +796,44 @@ async function openChallenge(page, moduleId, { step, index }) {
   if (index > 0) await page.locator('.challenge-tab').nth(index).click();
   await page.locator('.task-card', { hasText: `Challenge ${index + 1} of` }).waitFor();
 }
+// Issue #35: this program was reported as failing for no visible reason. Its three pieces have no space
+// after the commas, so it prints "Ready,set,go!": it fails on purpose, and the page says why in words.
+await test('print and println, challenge 3: the task names the pieces with their spaces; a program without them fails with a note that spells out the expected line (issue #35); the model solution passes', async () => {
+  const { ctx, page, errors } = await newPage();
+  const step = moduleOf('printing').steps.find((s) => s.slug === 'print-and-println');
+  await openChallenge(page, 'printing', { step, index: 2 });
+  const task = await page.locator('.task-card').innerText();
+  expect(task.includes('"Ready, "') && task.includes('"set, "') && task.includes('has to be inside the quotes') && task.includes('Ready, set, go!\nRace started.'), task);
+  expect((await editorText(page)).includes('// The space after each comma goes inside the quotes.'), 'the starter code says where the spaces go');
+  await setCode(
+    page,
+    [
+      'public class Main {',
+      '    public static void main(String[] args) {',
+      '        // Three print calls, then end the line.',
+      '        System.out.print("Ready,");',
+      '        System.out.print("set,");',
+      '        System.out.print("go!");',
+      '        System.out.println();',
+      '        System.out.println("Race started.");',
+      '    }',
+      '}',
+      '',
+    ].join('\n'),
+  );
+  let out = await check(page);
+  expect(out.includes('Not yet') && !out.includes('All tests passed') && (await page.locator('.rules li').count()) === 0, out);
+  const printed = await page.locator('.results .t-fail .t-cmp pre').allInnerTexts();
+  expect(printed.join('|') === 'Ready, set, go!\nRace started.|Ready,set,go!\nRace started.', `expected and printed: ${printed.join('|')}`);
+  const note = await page.locator('.results .t-fail .t-note').innerText();
+  expect(note === 'The text is right, but the spacing isn\'t. Line 1 should be "Ready, set, go!", and your program printed "Ready,set,go!": a space is missing after "Ready,". Java prints only the spaces that are in the text itself.', note);
+  await axe(page, 'a failed test with a note about its spacing');
+  await setCode(page, step.more[1].solution);
+  out = await check(page);
+  expect(out.includes('All tests passed'), out);
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
 /** The path of each file tab, in order (a tab of a folder file says its path in its label). */
 const tabPaths = (page) => page.locator('.file-tab').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? e.textContent).replace(/,?\s*\d+ errors?$/, '').trim()));
 /** Types each file of a program (joined with file markers) into its tab. */

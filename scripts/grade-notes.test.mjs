@@ -1,12 +1,22 @@
 // Tests of the notes the grader writes about a run (src/grader/grade.ts): an exception that escaped
 // a JavaFX event handler or an AnimationTimer's handle (the program went on, so the note mustn't say it stopped), a JavaFX main
-// class without a usable main, and the time limit of a graded JavaFX or JUnit run. The traces are
+// class without a usable main, the time limit of a graded JavaFX or JUnit run, and an output with
+// the right text and the wrong spaces or line breaks (with the program of a learner's report, run
+// on the reference JDK, on the challenge it was about). The traces are
 // the reference JDK's, from a program run with Java Arena's JavaFX and a click on each button. The
 // Java engine is replaced by a stand-in that gives a run's result, so grade() runs here without it.
 // Run: npm run test:unit
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { build } from "esbuild";
+import { parse } from "yaml";
+import { normalizeOutput } from "../src/grader/assemble.js";
+import { spacingNote } from "../src/grader/spacing.ts";
+import { REFERENCE_JVM_FLAGS, referenceJavaHome } from "./fidelity/suite.mjs";
 
 /** What the stand-in engine gives each run: set by a test before it calls grade(). */
 globalThis.__gradeNotesRun = null;
@@ -273,4 +283,106 @@ test("grade() keeps the crash with its note, so that the results list can tell c
   const notes = notesShown(r.tests);
   assert.equal(notes[0], r.tests[0].note);
   has(notes[1], "Crashed the same way as the test above (ArithmeticException, line 3).");
+});
+
+// ------------------------------------------------------------------ the right text with the wrong spacing
+
+test("an output that differs only in its spaces: the note names the line, what it should be and what is wrong in it", () => {
+  const start = "The text is right, but the spacing isn't. ";
+  const end = " Java prints only the spaces that are in the text itself.";
+  assert.equal(spacingNote("Ready, set, go!\nRace started.", "Ready,set,go!\nRace started."), `${start}Line 1 should be "Ready, set, go!", and your program printed "Ready,set,go!": a space is missing after "Ready,".${end}`);
+  assert.equal(spacingNote("a\nTotal: 5", "a\nTotal:5"), `${start}Line 2 should be "Total: 5", and your program printed "Total:5": a space is missing after "Total:".${end}`);
+  assert.equal(spacingNote("Total: 5", "Total:  5"), `${start}Line 1 should be "Total: 5", and your program printed "Total:  5": there is an extra space after "Total:".${end}`);
+  assert.equal(spacingNote("Total: 5", "Total :5"), `${start}Line 1 should be "Total: 5", and your program printed "Total :5": there is an extra space after "Total".${end}`);
+  assert.equal(spacingNote("  *\n ***", "*\n ***"), `${start}Line 1 should be "  *", and your program printed "*": 2 spaces are missing at the start of the line.${end}`);
+  assert.equal(spacingNote("*", "   *"), `${start}Line 1 should be "*", and your program printed "   *": there are 3 extra spaces at the start of the line.${end}`);
+  assert.equal(spacingNote("a b", "a\tb"), `${start}Line 1 should be "a b", and your program printed "a\tb": the spacing differs after "a".${end}`);
+  // A hidden test's note doesn't quote the expected output.
+  assert.equal(spacingNote("Ready, set, go!", "Ready,set,go!", true), `The text is right, but the spacing isn't: line 1 has its spaces in other places than expected.${end}`);
+});
+
+test("the same text split into lines differently: the note counts the lines, or shows the first line that ends elsewhere", () => {
+  const start = "The text is right, but the line breaks aren't";
+  assert.equal(spacingNote("Ready, set, go!\nRace started.", "Ready,\nset,\ngo!\nRace started."), `${start}: the expected output has 2 lines, and your program printed 4 lines. Check where each line ends.`);
+  assert.equal(spacingNote("one\n\ntwo", "one\ntwo"), `${start}: the expected output has 3 lines (1 of them empty), and your program printed 2 lines. Check where each line ends.`);
+  assert.equal(spacingNote("one two", "one\ntwo"), `${start}: the expected output has 1 line, and your program printed 2 lines. Check where each line ends.`);
+  assert.equal(spacingNote("a b\nc", "a\nb c"), `${start}. Line 1 should be "a b", and your program printed "a". Check where each line ends.`);
+  assert.equal(spacingNote("a b\nc", "a\nb c", true), `${start}: the output is split into lines differently than expected.`);
+});
+
+test("no spacing note when the text itself differs, when nothing differs, or when nothing was expected", () => {
+  assert.equal(spacingNote("Ready, set, go!", "Ready, set, go"), undefined);
+  assert.equal(spacingNote("Ready, set, go!", "ready, set, go!"), undefined);
+  assert.equal(spacingNote("Ready, set, go!", "Ready, set, go!"), undefined);
+  assert.equal(spacingNote("Ready, set, go!", ""), undefined);
+  assert.equal(spacingNote("", " "), undefined);
+});
+
+// Issue #35 (a "Report a problem" on this challenge): the program below failed, and the learner couldn't see why.
+// Its pieces have no space after the commas, so it prints "Ready,set,go!" where the task wants "Ready, set, go!":
+// it should fail, and say so in words. The challenge is read from content/, and the program really runs, on the reference JDK.
+const REPORTED = `public class Main {
+    public static void main(String[] args) {
+        // Three print calls, then end the line.
+        System.out.print("Ready,");
+        System.out.print("set,");
+        System.out.print("go!");
+        System.out.println();
+        System.out.println("Race started.");
+    }
+}
+`;
+
+/** Compiles a one-file program and runs it on the reference JDK as the content build does: what it printed, as it printed it. */
+function runOnJdk(source) {
+  const javaHome = referenceJavaHome();
+  const env = { ...process.env, LC_ALL: "C.UTF-8" };
+  delete env.JAVA_TOOL_OPTIONS;
+  const dir = mkdtempSync(join(tmpdir(), "java-arena-grade-notes-"));
+  try {
+    writeFileSync(join(dir, "Main.java"), source);
+    const c = spawnSync(join(javaHome, "bin", "javac"), ["-encoding", "UTF-8", "-d", dir, join(dir, "Main.java")], { env, encoding: "utf8" });
+    assert.equal(c.status, 0, c.stdout + c.stderr);
+    const r = spawnSync(join(javaHome, "bin", "java"), [...REFERENCE_JVM_FLAGS, "-cp", dir, "Main"], { cwd: dir, env, encoding: "utf8", timeout: 60_000 });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    return { stdout: r.stdout, stderr: r.stderr, output: r.stdout, exitCode: 0, timedOut: false, files: {} };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("issue #35, print and println challenge 3: the reported program (no spaces after the commas) fails on purpose, and the note spells out the expected line", async () => {
+  const module = parse(readFileSync(new URL("../content/modules/01-printing.yaml", import.meta.url), "utf8"));
+  const step = module.steps.find((s) => s.id === "printing-print-and-println");
+  const challenge = step.more[1];
+  // The challenge as the site has it: the expected output is the model solution's, normalized (the content build checks that the two agree).
+  const ex = { kind: "code", seed: challenge.seed, solution: challenge.solution, require: challenge.require, forbid: challenge.forbid, tests: challenge.tests.map((t) => ({ name: "Output", expect: normalizeOutput(String(t.expect)) })) };
+  assert.equal(ex.tests[0].expect, "Ready, set, go!\nRace started.");
+
+  // What the task and the starter code say about the spaces: the pieces in their quotes, and where the spaces go.
+  has(challenge.task, '`"Ready, "`', '`"set, "`', '`"go!"`', "has to be inside the quotes", "should be exactly:");
+  has(challenge.seed, "// The space after each comma goes inside the quotes.");
+
+  const reported = runOnJdk(REPORTED);
+  assert.equal(reported.stdout, "Ready,set,go!\nRace started.\n", "what the reported program prints on the reference JDK");
+  globalThis.__gradeNotesRun = () => reported;
+  const r = await grade(ex, REPORTED);
+  assert.equal(r.status, "fail");
+  assert.deepEqual(r.ruleProblems, [], "it does use three print calls: only the output is wrong");
+  const [t] = r.tests;
+  assert.equal(t.pass, false);
+  assert.equal(t.expected, "Ready, set, go!\nRace started.");
+  assert.equal(t.got, "Ready,set,go!\nRace started.");
+  assert.equal(t.note, 'The text is right, but the spacing isn\'t. Line 1 should be "Ready, set, go!", and your program printed "Ready,set,go!": a space is missing after "Ready,". Java prints only the spaces that are in the text itself.');
+  assert.deepEqual(notesShown(r.tests), [t.note], "the results list shows it under the test");
+
+  // With the spaces inside the quotes (the model solution) the same check passes, and says nothing.
+  const solved = runOnJdk(challenge.solution);
+  globalThis.__gradeNotesRun = () => solved;
+  const ok = await grade(ex, challenge.solution);
+  assert.equal(ok.status, "pass");
+  assert.equal(ok.tests[0].note, undefined);
+  // Line endings aren't what failed it: the right text with Windows line endings and spaces at the line ends passes too.
+  globalThis.__gradeNotesRun = () => ({ ...solved, stdout: "Ready, set, go! \r\nRace started.\r\n\r\n" });
+  assert.equal((await grade(ex, challenge.solution)).status, "pass");
 });

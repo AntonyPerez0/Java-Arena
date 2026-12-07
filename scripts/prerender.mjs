@@ -357,7 +357,7 @@ page("/placement", {
   title: `Placement quiz: where to start with Java | ${NAME}`,
   description: "Already know some Java? A short quiz, one question per module, shows where to start and which modules you can skip.",
   layout: true,
-  body: `<div class="narrow"><div class="page-head"><h1>Placement quiz</h1><p>Already know some Java? Answer a few quick questions, one for each module${allLive ? "" : " written so far"}. The first one you miss shows where to start, and you can skip the modules before it.</p></div></div>`,
+  body: `<div class="narrow"><div class="page-head"><h1>Placement quiz</h1><p>Already know some Java? Answer a few quick questions, one for each module${allLive ? "" : " written so far"}. The first one you miss shows where to start, and the modules before it are marked as skipped, which you can undo.</p></div></div>`,
 });
 
 page("/settings", { title: `Settings | ${NAME}`, description: "Theme, text size, the Java engine download, and your progress on this device: move it to another device with a transfer link, a QR code or a progress file.", body: `<h1>Settings</h1><p>Theme, text size, the Java engine download, and your progress. Everything here is saved in this browser only; a transfer link, a QR code or a progress file moves your progress to another device.</p>` });

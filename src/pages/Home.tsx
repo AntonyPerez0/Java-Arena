@@ -24,7 +24,6 @@ export default function Home() {
   const s = useStore((x) => x);
   const next = nextStep(s);
   const done = stepsDone(s);
-  const first = modules[0];
   const drillCount = modules.reduce((a, m) => a + m.drills, 0) + course.interviewDrills;
   const dailyDone = localDay() in s.daily;
   const allLive = modules.length === plan.length;
@@ -48,8 +47,8 @@ export default function Home() {
             </p>
             <div className="hero-actions">
               {next && (
-                <Link className="btn btn-brand btn-lg" to={done ? stepPath(next.module, next.step) : modulePath(first)}>
-                  {done ? `Continue: ${next.step.title}` : "Start with module 1"} <ArrowRight className="icon" aria-hidden="true" />
+                <Link className="btn btn-brand btn-lg" to={done ? stepPath(next.module, next.step) : modulePath(next.module)}>
+                  {done ? `Continue: ${next.step.title}` : `Start with module ${next.module.number}`} <ArrowRight className="icon" aria-hidden="true" />
                 </Link>
               )}
               <Link className="btn btn-lg" to="/learn/">

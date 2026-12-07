@@ -10,6 +10,7 @@ import { splitFiles } from "./files.js";
 import { JAVAFX_LIBRARY, WINDOW_FILE, withoutArenaFiles } from "./javafx.js";
 import { JUNIT_LIBRARY, TEST_RUNNER_CLASS, TEST_RUNNER_FILE, TEST_RUNNER_SOURCE, parseTestReport, testClassesOf } from "./junit.js";
 import { librariesFor } from "./libraries.js";
+import { spacingNote } from "./spacing";
 import { indentMessages } from "./style.js";
 import { checkWindow, parseWindow, windowNote, withEventsFile, type WindowCheck, type WindowState } from "./window";
 import { changedFiles, compareWrites, writesNote } from "./writes.js";
@@ -278,7 +279,8 @@ export async function grade(ex: Exercise, code: string): Promise<GradeResult> {
     const windowFile = r?.files?.[WINDOW_FILE];
     const window: WindowCheck | undefined = t.events && r && !r.internalError ? { ...checkWindow({ events: t.events, outline: t.outline ?? "", window: t.window, hidden: t.hidden }, r.timedOut || typeof windowFile !== "string" ? null : windowFile), ...(r.timedOut ? { stopped: true } : {}) } : undefined;
     const pass = !!r && !r.internalError && !r.timedOut && r.exitCode === 0 && got === t.expect && (!t.writes || !!writes?.every((f) => f.pass)) && (!t.events || !!window?.pass);
-    let note = pass ? undefined : (describeRun(r, own, timeLimitFor(libraries)) ?? (writes && writesNote(writes, t.hidden)));
+    // A run that ended normally with the right text and the wrong spaces or line breaks is told so, with the line.
+    let note = pass ? undefined : (describeRun(r, own, timeLimitFor(libraries)) ?? spacingNote(t.expect, got, t.hidden) ?? (writes && writesNote(writes, t.hidden)));
     // The crash part of the note, so that the same crash under several tests is explained once (notesShown).
     const crash = !pass && r && !r.internalError && !r.timedOut ? crashOf(r, own) : undefined;
     // A run that ended normally (perhaps after a handler printed an exception) also says what is wrong with its window.

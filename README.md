@@ -16,7 +16,7 @@ No backend, no account, no ads. Free and non-commercial.
 [![WebAssembly](https://img.shields.io/badge/WebAssembly-654FF0?style=flat-square&logo=webassembly&logoColor=white)](#how-it-works)
 [![React 18](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)](https://react.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Vite 5](https://img.shields.io/badge/Vite-5-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
+[![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
 [![Code: MIT](https://img.shields.io/badge/code-MIT-2EA043?style=flat-square)](LICENSE)
 [![Lessons: CC BY-NC-SA 4.0](https://img.shields.io/badge/lessons-CC%20BY--NC--SA%204.0-F59E0B?style=flat-square)](content/LICENSE)
 

@@ -27,7 +27,7 @@ The site's pages are built with these npm packages (and their small dependencies
 | Component | License |
 |---|---|
 | [React](https://react.dev) and React DOM 18 | MIT |
-| [React Router](https://reactrouter.com) 6 | MIT |
+| [React Router](https://reactrouter.com) 7 | MIT |
 | [CodeMirror](https://codemirror.net) 6 (the code editor, with its Java mode and the One Dark theme) and [Lezer](https://lezer.codemirror.net) | MIT |
 | [@uiw/react-codemirror](https://github.com/uiwjs/react-codemirror) | MIT |
 | [marked](https://marked.js.org) (lesson Markdown) | MIT |

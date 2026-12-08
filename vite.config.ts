@@ -34,17 +34,17 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? "/",
   // Where "Report a problem" goes (src/lib/site.ts): REPORT_URL, for a copy hosted by someone else.
   define: { __REPORT_URL__: JSON.stringify(process.env.REPORT_URL || null) },
-  plugins: [skipEngineSelfLoading(), react(), proTrack(__dirname)],
+  plugins: [skipEngineSelfLoading(), react(), proTrack(import.meta.dirname)],
   worker: { format: "es", plugins: () => [skipEngineSelfLoading()] },
   build: {
     target: "es2022",
     // The lesson page's chunk holds the code editor (CodeMirror), about 530 kB before compression.
     chunkSizeWarningLimit: 600,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
-        main: resolve(__dirname, "index.html"),
-        bench: resolve(__dirname, "bench/index.html"),
-        harness: resolve(__dirname, "harness/index.html"),
+        main: resolve(import.meta.dirname, "index.html"),
+        bench: resolve(import.meta.dirname, "bench/index.html"),
+        harness: resolve(import.meta.dirname, "harness/index.html"),
       },
     },
   },

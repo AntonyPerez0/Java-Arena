@@ -11,7 +11,7 @@ import Results, { DiagnosticList, WrittenFiles } from "./Results";
 import { CodeView } from "./highlight";
 import SymbolBar from "./SymbolBar";
 import HintsPanel from "./HintsPanel";
-import { DownloadCard, EngineErrorCard, UnsupportedCard, useEngineAutoload, useEngineStatus } from "./Engine";
+import { DownloadCard, EngineErrorCard, UnsupportedCard, engineIntent, useEngineAutoload, useEngineStatus } from "./Engine";
 import { WindowPanel, useWindowSession } from "./WindowView";
 import { engineSupported } from "../engine/client";
 
@@ -225,7 +225,11 @@ export default function Workbench({ ex, progress, onChange, onPass, report, task
   const busyLabel = waiting ? (status.state === "loading" && status.stage !== "start" ? `Loading Java ${Math.round((status.loaded / Math.max(status.total, 1)) * 100)}%…` : "Starting Java…") : busy === "run" ? "Running…" : "Checking…";
 
   return (
-    <div className={"workbench" + (wide ? " workbench-wide" : "") + (wide && task && taskOpen ? " task-beside" : "")} ref={boxRef} data-checks={checks} role={wide ? "dialog" : undefined} aria-modal={wide || undefined} aria-label={wide ? "Your code, full window" : undefined}>
+    <div className={"workbench" + (wide ? " workbench-wide" : "") + (wide && task && taskOpen ? " task-beside" : "")} ref={boxRef} data-checks={checks} role={wide ? "dialog" : undefined} aria-modal={wide || undefined} aria-label={wide ? "Your code, full window" : undefined}
+      // Filling in a blank starts the Java engine's download (the code editor does it itself).
+      onFocus={(e) => e.target instanceof HTMLInputElement && e.target.classList.contains("blank") && engineIntent()}
+      onPointerDown={(e) => e.target instanceof Element && e.target.closest("input.blank") && engineIntent()}
+    >
       {wide && task && (
         <div className="wide-task" ref={taskRef}>
           <button type="button" className="linkish wide-task-toggle" aria-expanded={taskOpen} aria-controls="wide-task-body" onClick={toggleTask}>

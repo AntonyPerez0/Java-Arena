@@ -136,7 +136,12 @@ async function runExample(page, name, stdin) {
 }
 
 // Lesson helpers. The workbench counts finished checks in data-checks.
+// The engine downloads only once it's needed (src/components/Engine.tsx): Check or Run, or a tap in the
+// editor or a blank, which is what this does.
 async function lessonReady(page) {
+  const editor = page.locator('.editor .cm-content, .workbench input.blank').first();
+  await editor.waitFor({ state: 'attached', timeout: 60_000 });
+  await editor.dispatchEvent('pointerdown');
   await page.locator('.pill-ready').waitFor({ timeout: ENGINE_TIMEOUT });
 }
 async function check(page) {
@@ -429,6 +434,47 @@ await test('the home and course pages fetch the lesson (and the lesson page) the
     await page.locator('h1:not(#loading-h)', { hasText: steps[1].title }).waitFor();
     expect(!(await page.evaluate(() => window.__sawLoading)), `no loading message after Continue on /${address}`);
   }
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
+console.log('Engine on demand');
+await test('a lesson and the playground download no Java engine until it is needed; Check then downloads it and runs the code', async () => {
+  const { ctx, page, errors } = await newPage();
+  const engineFiles = () => requests.filter((p) => p.includes('/engine/'));
+  for (const address of ['learn/printing/first-program/', 'playground/']) {
+    requests.length = 0;
+    await page.goto(BASE + address);
+    await page.locator('.editor .cm-content, .workbench input.blank').first().waitFor();
+    // Well past the load and the idle callback that used to start the download.
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(4000);
+    expect(engineFiles().length === 0, `${address}: engine requested before it was needed: ${engineFiles().join(', ')}`);
+    expect((await page.locator('.pill').count()) === 0, `${address}: no engine status before it is needed`);
+    expect((await page.getByText('Download the Java engine?').count()) === 0, `${address}: a desktop isn't asked`);
+  }
+  await page.goto(BASE + 'learn/printing/first-program/');
+  await page.locator('input.blank').first().waitFor();
+  await page.waitForTimeout(1000);
+  requests.length = 0;
+  await page.fill('input.blank', 'println');
+  // The blank's focus started the download (the pill shows it loading before Check is pressed).
+  await page.locator('.pill').first().waitFor();
+  const out = await check(page);
+  expect(out.includes('All tests passed'), out);
+  expect(engineFiles().some((p) => /javac\.wasm/.test(p)), `the engine was downloaded: ${engineFiles().join(', ')}`);
+  // Check alone also starts it, in a new page that has nothing to start from (no engine saved).
+  const fresh = await newPage();
+  await fresh.page.goto(BASE + 'learn/printing/first-program/');
+  await fresh.page.locator('input.blank').first().waitFor();
+  await fresh.page.locator('input.blank').first().evaluate((el) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    set.call(el, 'println');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const out2 = await check(fresh.page);
+  expect(out2.includes('All tests passed'), out2);
+  await fresh.ctx.close();
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });

@@ -1,8 +1,8 @@
 // The Java engine's status in the header, and the card that asks before downloading it.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CircleCheck, Download, TriangleAlert } from "lucide-react";
-import { downloadMegabytes, engineSupported, ensureEngine, getEngineStatus, mayAutoDownload, mobileData, subscribeEngine, type EngineStatus } from "../engine/client";
-import { patchSettings, useStore } from "../state/store";
+import { downloadMegabytes, engineCached, engineSupported, ensureEngine, getEngineStatus, mayAutoDownload, mobileData, subscribeEngine, type EngineStatus } from "../engine/client";
+import { getState, patchSettings, useStore } from "../state/store";
 
 export function useEngineStatus(): EngineStatus {
   return useSyncExternalStore(subscribeEngine, getEngineStatus, getEngineStatus);
@@ -35,7 +35,7 @@ export function EngineBadge() {
   );
 }
 
-/** Resolves once the page has loaded and the browser is idle, so the engine download doesn't slow the page down. */
+/** Resolves once the page has loaded and the browser is idle, so starting the engine doesn't slow the page down. */
 function afterLoad(): Promise<void> {
   return new Promise((resolve) => {
     const idle = () => ("requestIdleCallback" in window ? requestIdleCallback(() => resolve(), { timeout: 2000 }) : setTimeout(resolve, 200));
@@ -45,8 +45,12 @@ function afterLoad(): Promise<void> {
 }
 
 /**
- * Starts the engine download, after the page has loaded, when that can't cost mobile data (or the
- * learner allowed it). Returns true while the page should ask first instead.
+ * The engine is downloaded only when it's needed (about 15 MB, which would otherwise slow every
+ * lesson's first load): on the first Check or Run (they start it themselves, through compile), or
+ * as soon as the learner starts working in the editor (engineIntent, so the download runs while
+ * they type). An engine already saved in this browser costs no data, so it starts after the page
+ * has loaded, and works offline. Returns true while the page should ask first instead, when the
+ * download could cost mobile data and the learner hasn't allowed it.
  */
 export function useEngineAutoload(): boolean {
   const allow = useStore((s) => s.settings.mobileData);
@@ -59,17 +63,33 @@ export function useEngineAutoload(): boolean {
     }
     let live = true;
     afterLoad()
-      .then(() => mayAutoDownload(allow))
-      .then((ok) => {
+      .then(async () => {
+        if (!engineSupported()) return "none" as const;
+        if (await engineCached()) return "start" as const;
+        return (await mayAutoDownload(allow)) ? ("none" as const) : ("ask" as const);
+      })
+      .then((what) => {
         if (!live) return;
-        if (ok) ensureEngine();
-        else setAsk(engineSupported());
+        if (what === "start") ensureEngine();
+        setAsk(what === "ask");
       });
     return () => {
       live = false;
     };
   }, [allow, status.state]);
   return ask;
+}
+
+/**
+ * The learner started working in the editor (a tap or the focus inside it): start the download
+ * now, unless it could cost mobile data they haven't allowed (then the page asks, and Check still
+ * starts it).
+ */
+export function engineIntent() {
+  if (getEngineStatus().state !== "idle" || !engineSupported()) return;
+  void mayAutoDownload(getState().settings.mobileData).then((ok) => {
+    if (ok && getEngineStatus().state === "idle") ensureEngine();
+  });
 }
 
 /** Starts the engine and moves focus to the Check button, since the pressed button goes away. */

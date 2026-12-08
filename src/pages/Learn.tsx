@@ -6,7 +6,7 @@ import { useStore } from "../state/store";
 import { moduleProgress, nextStep } from "../state/derived";
 import { prefetchStep, stepPath } from "../content";
 import { useTitle } from "../lib/title";
-import { loadStepPage } from "./editorPages";
+import { stepPageIntent } from "./editorPages";
 import ExtraTag from "../components/ExtraTag";
 import { moduleFinished } from "../lib/record";
 import { savedPlacement } from "../lib/placement";
@@ -34,8 +34,9 @@ export default function Learn() {
   const allLive = modules.length === plan.length;
   const started = Object.keys(s.steps).length > 0;
   const placement = savedPlacement(modules, s.placed);
-  // Fetch the lesson the Continue button opens, so it shows at once.
-  useEffect(() => (next ? prefetchStep(next.module.id, next.step.slug, loadStepPage) : undefined), [next?.module.id, next?.step.slug]);
+  // Fetch the lesson the Continue button opens, so it shows at once; the lesson page's code (the
+  // editor, about 300 KB) only once the button is pointed at, touched or focused.
+  useEffect(() => (next ? prefetchStep(next.module.id, next.step.slug) : undefined), [next?.module.id, next?.step.slug]);
   return (
     <div className="learn">
       <div className="page-head">
@@ -43,7 +44,7 @@ export default function Learn() {
         <p className="muted">Java Arena follows the order and topics of the University of Helsinki's Java Programming MOOC, parts 1 to 14, with its own lessons and exercises.{allLive ? "" : " The site is being built in batches: modules that aren't written yet are listed so you can see what's coming."}</p>
         {next && (
           <p className="actions">
-            <Link className="btn btn-primary" to={stepPath(next.module, next.step)}>
+            <Link className="btn btn-primary" to={stepPath(next.module, next.step)} {...stepPageIntent}>
               {started ? "Continue" : "Start"}: {next.step.title}
             </Link>
             {!started && !placement && (

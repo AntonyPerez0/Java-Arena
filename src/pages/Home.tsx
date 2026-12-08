@@ -5,7 +5,7 @@ import { course, modules, plan, prefetchStep, projects, stepPath, totalChallenge
 import { localDay, useStore } from "../state/store";
 import { nextStep, stepsDone } from "../state/derived";
 import { useTitle } from "../lib/title";
-import { loadStepPage } from "./editorPages";
+import { stepPageIntent } from "./editorPages";
 import { MOOC_URL } from "../lib/site";
 import { highlight } from "../components/highlight";
 
@@ -29,9 +29,10 @@ export default function Home() {
   const allLive = modules.length === plan.length;
   const extraCount = plan.filter((m) => m.course === "extra").length;
   const moocCount = plan.length - extraCount;
-  // Fetch the lesson the Continue button opens, so it shows at once.
+  // Fetch the lesson the Continue button opens, so it shows at once; the lesson page's code (the
+  // editor, about 300 KB) only once the button is pointed at, touched or focused.
   const nextKey = done && next ? [next.module.id, next.step.slug] : null;
-  useEffect(() => (nextKey ? prefetchStep(nextKey[0], nextKey[1], loadStepPage) : undefined), [nextKey?.[0], nextKey?.[1]]);
+  useEffect(() => (nextKey ? prefetchStep(nextKey[0], nextKey[1]) : undefined), [nextKey?.[0], nextKey?.[1]]);
   return (
     <div className="landing">
       <section className="hero">
@@ -47,7 +48,7 @@ export default function Home() {
             </p>
             <div className="hero-actions">
               {next && (
-                <Link className="btn btn-brand btn-lg" to={done ? stepPath(next.module, next.step) : modulePath(next.module)}>
+                <Link className="btn btn-brand btn-lg" to={done ? stepPath(next.module, next.step) : modulePath(next.module)} {...(done ? stepPageIntent : {})}>
                   {done ? `Continue: ${next.step.title}` : `Start with module ${next.module.number}`} <ArrowRight className="icon" aria-hidden="true" />
                 </Link>
               )}

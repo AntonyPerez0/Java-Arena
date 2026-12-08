@@ -420,6 +420,8 @@ await test('the home and course pages fetch the lesson (and the lesson page) the
   });
   // The step's lesson file and the lesson page's code have arrived, and the page has had time to use
   // them (two idle periods after both).
+  const loaded = (page) => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.responseEnd > 0).map((e) => e.name));
+  const editorCode = (names) => names.filter((n) => /\/assets\/(StepPage|SymbolBar|friendly)-[^/]*\.js$/.test(n));
   const fetched = async (page, s) => {
     await page.waitForFunction((f) => {
       const done = performance.getEntriesByType('resource').filter((e) => e.responseEnd > 0).map((e) => e.name);
@@ -429,8 +431,15 @@ await test('the home and course pages fetch the lesson (and the lesson page) the
   };
   for (const [address, button] of [['', `Continue: ${steps[1].title}`], ['learn/', `Continue: ${steps[1].title}`]]) {
     await page.goto(BASE + address);
+    const link = page.getByRole('link', { name: button });
+    await link.waitFor();
+    // The lesson file comes on its own; the editor's code (the lesson page) only once the link is about to be used.
+    await page.waitForFunction((f) => performance.getEntriesByType('resource').some((e) => e.responseEnd > 0 && e.name.endsWith(f)), `/lessons/printing/${steps[1].slug}-${steps[1].hash}.json`);
+    for (let i = 0; i < 2; i++) await page.evaluate(() => new Promise((r) => requestIdleCallback(() => r(), { timeout: 2000 })));
+    expect(editorCode(await loaded(page)).length === 0, `/${address}: the editor's code loaded before it was needed: ${editorCode(await loaded(page)).join(', ')}`);
+    await link.hover();
     await fetched(page, steps[1]);
-    await page.getByRole('link', { name: button }).click();
+    await link.click();
     await page.locator('h1:not(#loading-h)', { hasText: steps[1].title }).waitFor();
     expect(!(await page.evaluate(() => window.__sawLoading)), `no loading message after Continue on /${address}`);
   }

@@ -2,7 +2,9 @@ import { useEffect, useRef, type RefObject } from "react";
 import { EditorView } from "@codemirror/view";
 
 // Keys that are slow to reach on a phone keyboard. `caret` is where the cursor ends up inside the
-// inserted text (for pairs, between the two characters); `move` moves the cursor instead.
+// inserted text (for pairs, between the two characters); `move` moves the cursor instead. `name` is
+// the button's accessible name: it starts with the letters the button shows, if any, so speech input
+// users can say what they see (WCAG 2.5.3, Label in Name; scripts/e2e.mjs checks it).
 type Key = { label: string; text: string; name: string; caret?: number; move?: number };
 const KEYS: Key[] = [
   { label: "sout", text: "System.out.println();", name: "sout, System.out.println", caret: 19 },
@@ -28,7 +30,7 @@ const KEYS: Key[] = [
   { label: "::", text: "::", name: "double colon" },
   { label: "@", text: "@", name: "at sign" },
   { label: "_", text: "_", name: "underscore" },
-  { label: "\\n", text: "\\n", name: "newline escape" },
+  { label: "\\n", text: "\\n", name: "\\n, newline escape" },
   { label: "←", text: "", name: "cursor left", move: -1 },
   { label: "→", text: "", name: "cursor right", move: 1 },
 ];

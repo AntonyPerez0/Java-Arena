@@ -5237,6 +5237,10 @@ await test('phone: a lesson asks before downloading, the symbol bar types into t
   await page.keyboard.insertText('braces keep the blocks in line,');
   const code = await editorText(page);
   expect(code.includes('System.out.println("braces keep the blocks in line,");'), code);
+  // Each key's accessible name holds the letters and digits it shows (WCAG 2.5.3, Label in Name): "\\n" is named "\\n, newline escape".
+  const keys = await page.locator('.symkey').evaluateAll((els) => els.map((e) => [e.textContent, e.getAttribute('aria-label')]));
+  const bad = keys.filter(([text, name]) => /[a-z0-9]/i.test(text) && !name.toLowerCase().includes(text.trim().toLowerCase()));
+  expect(keys.length > 20 && bad.length === 0, `symbol keys whose name doesn't hold what they show: ${JSON.stringify(bad)}`);
   await ctx.close();
 });
 await test('phone width 320 px: no page in the sitemap scrolls sideways', async () => {

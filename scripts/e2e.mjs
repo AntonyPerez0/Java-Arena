@@ -198,7 +198,10 @@ await test('every page is pre-rendered with its own title, description, canonica
 });
 await test('sitemap and robots', async () => {
   const sitemap = await (await fetch(BASE + 'sitemap.xml')).text();
-  expect(sitemap.includes('/bench/</loc>'), 'sitemap lists the prototype page');
+  expect(!sitemap.includes('/bench/'), 'the prototype page is not in the sitemap');
+  expect(!sitemap.includes('/settings/'), 'the settings page is not in the sitemap');
+  expect((await (await fetch(BASE + 'bench/')).text()).includes('<meta name="robots" content="noindex" />'), 'the prototype page is not indexed');
+  expect((await (await fetch(BASE + 'settings/')).text()).includes('<meta name="robots" content="noindex">'), 'the settings page is not indexed');
   expect(sitemap.includes('/learn/reading-input/joining-strings/</loc>'), 'sitemap lists lesson steps');
   expect(!sitemap.includes('404'), 'no 404 page in the sitemap');
   expect(!sitemap.includes('/transfer/'), 'no transfer page in the sitemap');

@@ -209,6 +209,33 @@ await test('sitemap and robots', async () => {
   const robots = await (await fetch(BASE + 'robots.txt')).text();
   expect(robots.includes('Sitemap:'), 'robots.txt points to the sitemap');
 });
+await test('link previews, descriptions and structured data', async () => {
+  const head = async (p) => (await (await fetch(BASE + p)).text()).split('</head>')[0];
+  const jsonld = (html) => [...html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const types = (html) => jsonld(html).map((j) => j['@type']);
+  for (const p of ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'deathmatch/', 'playground/', 'projects/', 'pro/', 'topics/', 'about/']) {
+    const html = await head(p);
+    expect(/<meta property="og:image" content="https:\/\/[^"]+\/og-image\.png">/.test(html), `${p}: og:image, an absolute address`);
+    expect(html.includes('<meta name="twitter:card" content="summary_large_image">'), `${p}: large twitter card`);
+    const description = /<meta name="description" content="([^"]*)"/.exec(html)?.[1].replace(/&[a-z]+;|&#\d+;/g, 'x') ?? '';
+    expect(description.length >= 40 && description.length <= 160, `${p}: description of ${description.length} characters`);
+    // Nothing made up: no ratings or reviews.
+    expect(!/aggregateRating|"review"/.test(html), `${p}: no ratings or reviews`);
+  }
+  const image = await fetch(BASE + 'og-image.png');
+  expect(image.status === 200 && image.headers.get('content-type')?.includes('png'), 'the preview image is served');
+  expect(types(await head('')).includes('Course') && types(await head('')).includes('WebSite'), 'home: WebSite and Course');
+  for (const p of ['learn/', 'projects/', 'pro/', 'topics/', 'learn/printing/']) expect(types(await head(p)).includes('CollectionPage'), `${p}: CollectionPage`);
+  const lesson = jsonld(await head('learn/printing/first-program/'));
+  const crumbs = lesson.find((j) => j['@type'] === 'BreadcrumbList');
+  expect(lesson.some((j) => j['@type'] === 'LearningResource'), 'lesson: LearningResource');
+  expect(crumbs?.itemListElement.map((i) => i.name).join(' > ') === 'Learn > Module 1: Printing > Your first Java program', `lesson breadcrumbs: ${JSON.stringify(crumbs)}`);
+  expect(crumbs.itemListElement.every((i) => i.item.startsWith('https://')), 'breadcrumbs use absolute addresses');
+  const course = JSON.parse(readFileSync(new URL('../src/generated/course.json', import.meta.url), 'utf8'));
+  const proId = readProTrack(ROOT_DIR).projects[0]?.id;
+  const projectId = course.projects?.[0]?.id;
+  for (const p of ['learn/printing/', ...(projectId ? [`projects/${projectId}/`] : []), ...(proId ? [`pro/${proId}/`] : [])]) expect(types(await head(p)).includes('BreadcrumbList'), `${p}: BreadcrumbList`);
+});
 await test('home page: the app starts, credits in the footer, no errors', async () => {
   const { ctx, page, errors } = await newPage();
   await page.goto(BASE);
@@ -231,7 +258,7 @@ await test('home page: the app starts, credits in the footer, no errors', async 
     expect(!/so far|added in batches|written yet|later updates/.test(html), `${path || 'home'}: pre-rendered text calls the course unfinished`);
   }
   const learnHtml = await (await fetch(BASE + 'learn/')).text();
-  expect(learnHtml.includes("54 modules following the University of Helsinki's Java Programming MOOC, parts 1 to 14, plus 5 extra modules of Java Arena's own. All of them are online."), 'the /learn description counts the MOOC modules and the extras apart');
+  expect(learnHtml.includes("54 modules following the University of Helsinki's Java Programming MOOC (parts 1 to 14), plus 5 extra modules. All of them are online."), 'the /learn description counts the MOOC modules and the extras apart');
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });

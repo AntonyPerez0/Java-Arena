@@ -89,9 +89,12 @@ export async function downloadMegabytes(): Promise<number | null> {
 /** Whether this version of the engine is already saved in the browser, so loading it costs no data. */
 export async function engineCached(): Promise<boolean> {
   try {
+    // No engine saved at all (a first visit): no need to fetch the manifest to know.
+    const saved = await caches.keys();
+    if (!saved.some((k) => k.startsWith(CACHE_PREFIX))) return false;
     const m = await loadManifest();
     if (!m) return false;
-    if (!(await caches.keys()).includes(CACHE_PREFIX + m.version)) return false;
+    if (!saved.includes(CACHE_PREFIX + m.version)) return false;
     const cache = await caches.open(CACHE_PREFIX + m.version);
     const keys = new Set((await cache.keys()).map((r) => r.url));
     return [...m.compiler, ...m.runner].every((f) => keys.has(engineBase() + f));

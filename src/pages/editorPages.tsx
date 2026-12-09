@@ -46,6 +46,14 @@ export const topicsPage = editorPage(() => import("./Topics"));
 export const loadTopics = topicsPage.preload;
 export const loadProjectPage = projectPage.preload;
 export const loadStepPage = stepPage.preload;
+/**
+ * For a link to a lesson on a page without the editor: the lesson page's code loads once the link
+ * is pointed at, touched or focused, so it's ready by the click without slowing the page's own load.
+ */
+export const stepPageIntent = (() => {
+  const load = () => void loadStepPage().catch(() => {});
+  return { onPointerEnter: load, onTouchStart: load, onFocus: load };
+})();
 export const loadPlayground = playgroundPage.preload;
 /** Practice pages, by their first address segment. */
 export const loadPractice: Record<string, () => Promise<void>> = { deathmatch: deathmatchPage.preload, daily: dailyPage.preload, placement: placementPage.preload };

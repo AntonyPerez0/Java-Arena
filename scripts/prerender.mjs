@@ -42,6 +42,29 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 // Links to pages end with a slash (the folder address GitHub Pages serves without a redirect).
 const link = (p) => BASE + p.replace(/^\//, "").replace(/^([^.?#]*[^/.?#])$/, "$1/");
 const canonical = (route) => (route === "/" ? `${SITE}/` : `${SITE}${route.replace(/\/$/, "")}/`);
+// The link-preview image (public/og-image.png, drawn by scripts/make-og-image.mjs), an absolute address as Open Graph wants.
+const OG_IMAGE = { url: `${SITE}/og-image.png`, width: 1200, height: 630, alt: "Java Arena: learn Java by writing real Java" };
+
+// Structured data (JSON-LD). Only what the site says itself: no ratings, reviews or prices beyond "free".
+const PROVIDER = { "@type": "Organization", name: NAME, url: `${SITE}/` };
+/** A BreadcrumbList as the page's own breadcrumb trail shows it, with the page itself last: [name, route] pairs. */
+const breadcrumbs = (trail) => ({
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: trail.map(([name, route], i) => ({ "@type": "ListItem", position: i + 1, name, item: canonical(route) })),
+});
+/** A hub page: a CollectionPage whose main entity lists the pages it links to ([name, route] pairs). */
+const collection = (route, name, description, items) => ({
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name,
+  description,
+  url: canonical(route),
+  isPartOf: { "@type": "WebSite", name: NAME, url: `${SITE}/` },
+  ...(items
+    ? { mainEntity: { "@type": "ItemList", numberOfItems: items.length, itemListElement: items.map(([itemName, itemRoute], i) => ({ "@type": "ListItem", position: i + 1, name: itemName, url: canonical(itemRoute) })) } }
+    : {}),
+});
 
 const LABELS = { output: "Output", input: "Input", javac: "What javac prints", crash: "The program crashes with" };
 marked.use({
@@ -121,17 +144,36 @@ const pages = [];
 const allLive = content.modules.length === content.plan.length;
 const extraCount = content.plan.filter((m) => m.course === "extra").length;
 const moocCount = content.plan.length - extraCount;
+// Search results cut descriptions at about 160 characters: the long ones are kept under that.
+const HOME_DESCRIPTION = "Free Java lessons with the real javac 21 compiler in your browser. Follows the University of Helsinki's Java Programming MOOC, plus extra modules of its own.";
 const page = (route, p) => pages.push({ route, index: true, type: "website", jsonld: null, ...p });
 
 page("/", {
   title: `${NAME}: learn Java in your browser`,
-  description: `Free, non-commercial Java lessons with the real javac 21 compiler and a Java virtual machine running in your browser. Follows the University of Helsinki's Java Programming MOOC, plus extra modules of its own.`,
-  jsonld: {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: NAME,
-    url: SITE + "/",
-  },
+  description: HOME_DESCRIPTION,
+  jsonld: [
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: NAME,
+      url: SITE + "/",
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Course",
+      name: "Learn Java by writing real Java",
+      description: HOME_DESCRIPTION,
+      url: SITE + "/",
+      provider: PROVIDER,
+      isAccessibleForFree: true,
+      inLanguage: "en",
+      teaches: "Programming in Java",
+      license: LICENSE,
+      hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online" },
+      offers: { "@type": "Offer", category: "Free", price: 0, priceCurrency: "USD" },
+      hasPart: content.modules.map((m) => ({ "@type": "LearningResource", name: `Module ${m.number}: ${m.title}`, url: canonical(modulePath(m)) })),
+    },
+  ],
   body: `<h1>Learn Java by writing real Java</h1>
 <p>Every exercise is compiled by the real javac 21 compiler and run by a Java virtual machine, both inside your browser, on your own device. The lessons of Java Programming I and II follow the University of Helsinki's Java Programming MOOC, with their own explanations and exercises; the extra modules after them are Java Arena's own.</p>
 <p>${allLive ? `All ${content.plan.length} modules are online: ${moocCount} following the MOOC (Java Programming I and II)${extraCount ? ` and ${extraCount} extra ${extraCount === 1 ? "module" : "modules"} of Java Arena's own` : ""}, with ${stepCount} steps and ${challengeCount} challenges.` : `Java Arena is new: ${content.modules.length} of ${content.plan.length} modules are online so far (${stepCount} steps, ${challengeCount} challenges). The rest of the course is added in batches.`}</p>
@@ -141,9 +183,16 @@ page("/", {
 <p><a href="${link("/pro")}">Pro Track</a>: after the course, projects to build on your own computer with a JDK 21, Maven and JUnit 5 tests.</p>`,
 });
 
+const LEARN_DESCRIPTION = `The course plan: ${moocCount} modules following the University of Helsinki's Java Programming MOOC (parts 1 to 14)${extraCount ? `, plus ${extraCount} extra ${extraCount === 1 ? "module" : "modules"}` : ""}. ${allLive ? "All of them are online." : `${content.modules.length} are online so far.`}`;
 page("/learn", {
   title: `All modules | ${NAME}`,
-  description: `The course plan: ${moocCount} modules following the University of Helsinki's Java Programming MOOC, parts 1 to 14${extraCount ? `, plus ${extraCount} extra ${extraCount === 1 ? "module" : "modules"} of Java Arena's own` : ""}. ${allLive ? "All of them are online." : `${content.modules.length} are online so far.`}`,
+  description: LEARN_DESCRIPTION,
+  jsonld: collection(
+    "/learn",
+    "All modules",
+    LEARN_DESCRIPTION,
+    content.modules.map((m) => [`Module ${m.number}: ${m.title}`, modulePath(m)]),
+  ),
   body:
     `<h1>The course</h1><p>Java Arena follows the order and topics of the University of Helsinki's Java Programming MOOC, parts 1 to 14, with its own lessons and exercises.${allLive ? "" : " Modules that aren't written yet are listed so you can see what's coming."}</p><p><a href="${link("/projects")}">Projects</a>: larger programs built over several milestones, each after the modules it needs.</p><p><a href="${link("/pro")}">Pro Track</a>: projects for your own computer, for after the course.</p><p><a href="${link("/topics")}">Topics A to Z</a>: Java keywords, classes, methods and ideas, each with the steps that teach it.</p>` +
     COURSES.filter(([c]) => content.plan.some((m) => m.course === c))
@@ -159,6 +208,18 @@ for (const m of content.modules) {
   page(modulePath(m), {
     title: `Module ${m.number}: ${m.title} | ${NAME}`,
     description: summary(m.summary),
+    jsonld: [
+      collection(
+        modulePath(m),
+        `Module ${m.number}: ${m.title}`,
+        summary(m.summary),
+        m.steps.map((s) => [s.title, stepPath(m, s)]),
+      ),
+      breadcrumbs([
+        ["Learn", "/learn"],
+        [`Module ${m.number}: ${m.title}`, modulePath(m)],
+      ]),
+    ],
     body: `<nav aria-label="Breadcrumb"><a href="${link("/learn")}">Learn</a></nav><p class="eyebrow">Module ${m.number}${extraTag(m)}</p><h1>${esc(m.title)}</h1><p>${esc(m.summary)}</p><h2>Steps</h2><ol>${m.steps.map((s) => `<li><a href="${link(stepPath(m, s))}">${esc(s.title)}</a></li>`).join("")}</ol>${courseEnd(m)}<aside class="credit">${credit(m)}</aside>`,
   });
   m.steps.forEach((s, i) => {
@@ -168,19 +229,26 @@ for (const m of content.modules) {
       title: `${s.title} · ${m.title} | ${NAME}`,
       description: summary(s.text),
       type: "article",
-      jsonld: {
-        "@context": "https://schema.org",
-        "@type": "LearningResource",
-        name: s.title,
-        description: summary(s.text),
-        learningResourceType: "Exercise",
-        interactivityType: "active",
-        isAccessibleForFree: true,
-        inLanguage: "en",
-        programmingLanguage: "Java",
-        license: LICENSE,
-        url: canonical(stepPath(m, s)),
-      },
+      jsonld: [
+        {
+          "@context": "https://schema.org",
+          "@type": "LearningResource",
+          name: s.title,
+          description: summary(s.text),
+          learningResourceType: "Exercise",
+          interactivityType: "active",
+          isAccessibleForFree: true,
+          inLanguage: "en",
+          programmingLanguage: "Java",
+          license: LICENSE,
+          url: canonical(stepPath(m, s)),
+        },
+        breadcrumbs([
+          ["Learn", "/learn"],
+          [`Module ${m.number}: ${m.title}`, modulePath(m)],
+          [s.title, stepPath(m, s)],
+        ]),
+      ],
       preload: lessonFile.get(s.id),
       // The same layout as the app's lesson page, so nothing jumps when the app takes over.
       layout: true,
@@ -207,9 +275,22 @@ function afterModule(p) {
   const name = `module ${m.number}: ${esc(m.title)}`;
   return `After ${m.live ? `<a href="${link(modulePath(m))}">${name}</a>` : name}`;
 }
+const PROJECTS_DESCRIPTION = "Larger Java programs built over several milestones, each starting from your own code of the one before. Each project comes after the modules it needs.";
 page("/projects", {
   title: `Projects: larger Java programs, one milestone at a time | ${NAME}`,
-  description: "Larger Java programs built over several milestones, each starting from your own code of the one before. Each project comes after the modules it needs.",
+  description: PROJECTS_DESCRIPTION,
+  jsonld: [
+    collection(
+      "/projects",
+      "Projects",
+      PROJECTS_DESCRIPTION,
+      projects.map((p) => [p.title, projectPath(p)]),
+    ),
+    breadcrumbs([
+      ["Learn", "/learn"],
+      ["Projects", "/projects"],
+    ]),
+  ],
   body: `<nav aria-label="Breadcrumb"><a href="${link("/learn")}">Learn</a></nav><h1>Projects</h1><p>Larger programs, built one milestone at a time. Each milestone starts from your own code of the one before it, so at the end you have one whole program that you wrote.</p>${
     projects.length ? `<ul>${projects.map((p) => `<li><a href="${link(projectPath(p))}">${esc(p.title)}</a> (${afterModule(p)}): ${esc(p.summary)}</li>`).join("")}</ul>` : "<p>No projects yet. They're on their way.</p>"
   }`,
@@ -219,19 +300,26 @@ for (const p of projects) {
     title: `${p.title} · Projects | ${NAME}`,
     description: summary(p.summary),
     type: "article",
-    jsonld: {
-      "@context": "https://schema.org",
-      "@type": "LearningResource",
-      name: p.title,
-      description: summary(p.summary),
-      learningResourceType: "Project",
-      interactivityType: "active",
-      isAccessibleForFree: true,
-      inLanguage: "en",
-      programmingLanguage: "Java",
-      license: LICENSE,
-      url: canonical(projectPath(p)),
-    },
+    jsonld: [
+      {
+        "@context": "https://schema.org",
+        "@type": "LearningResource",
+        name: p.title,
+        description: summary(p.summary),
+        learningResourceType: "Project",
+        interactivityType: "active",
+        isAccessibleForFree: true,
+        inLanguage: "en",
+        programmingLanguage: "Java",
+        license: LICENSE,
+        url: canonical(projectPath(p)),
+      },
+      breadcrumbs([
+        ["Learn", "/learn"],
+        ["Projects", "/projects"],
+        [p.title, projectPath(p)],
+      ]),
+    ],
     preload: p.file,
     // The same layout as the app's project page, so nothing jumps when the app takes over.
     layout: true,
@@ -259,9 +347,22 @@ const PRO_SECTIONS = [
   ["github", "Put it on GitHub (optional)"],
 ];
 const PRO_CRUMBS = `<nav class="crumbs" aria-label="Breadcrumb"><a href="${link("/learn")}">Learn</a> › `;
+const PRO_DESCRIPTION = "Java projects to build on your own computer after the course, with a JDK 21, Maven and JUnit 5 tests, and GitHub Actions to run them if you like.";
 page("/pro", {
   title: `Pro Track: Java projects for your own computer | ${NAME}`,
-  description: "Projects to build on your own computer after the course, with a JDK 21, Maven and JUnit 5 tests, and GitHub Actions running the tests in your own repository if you like.",
+  description: PRO_DESCRIPTION,
+  jsonld: [
+    collection(
+      "/pro",
+      "Pro Track",
+      PRO_DESCRIPTION,
+      pro.projects.map((p) => [p.title, proPath(p)]),
+    ),
+    breadcrumbs([
+      ["Learn", "/learn"],
+      ["Pro Track", "/pro"],
+    ]),
+  ],
   layout: true,
   body: `<div class="pro-page narrow">${PRO_CRUMBS}<span>Pro Track</span></nav><div class="page-head"><h1>Pro Track</h1><p class="lead">${esc(PRO_LEAD)}</p><p class="pro-honest">${esc(PRO_HONEST)}</p></div>
 <section><h2>The projects</h2>${
@@ -282,17 +383,24 @@ pro.projects.forEach((p, k) => {
     title: `${p.title} · Pro Track | ${NAME}`,
     description: summary(p.summary),
     type: "article",
-    jsonld: {
-      "@context": "https://schema.org",
-      "@type": "LearningResource",
-      name: p.title,
-      description: summary(p.summary),
-      learningResourceType: "Project",
-      isAccessibleForFree: true,
-      inLanguage: "en",
-      programmingLanguage: "Java",
-      url: canonical(proPath(p)),
-    },
+    jsonld: [
+      {
+        "@context": "https://schema.org",
+        "@type": "LearningResource",
+        name: p.title,
+        description: summary(p.summary),
+        learningResourceType: "Project",
+        isAccessibleForFree: true,
+        inLanguage: "en",
+        programmingLanguage: "Java",
+        url: canonical(proPath(p)),
+      },
+      breadcrumbs([
+        ["Learn", "/learn"],
+        ["Pro Track", "/pro"],
+        [p.title, proPath(p)],
+      ]),
+    ],
     layout: true,
     body: `<div class="pro-page pro-project narrow">${PRO_CRUMBS}<a href="${link("/pro")}">Pro Track</a></nav><div class="page-head"><p class="eyebrow">Pro Track project · about ${esc(p.hours)} hours</p><h1>${esc(p.title)}</h1><p class="lead">${p.summaryHtml}</p>
 <p class="actions"><a class="btn btn-primary" href="${BASE}${p.zip.file}" download="${p.id}.zip">Download the project (zip, ${Math.max(1, Math.round(p.zip.bytes / 1024))} KB)</a> <a class="btn" href="${p.folder}">The folder on GitHub</a> <a class="btn" href="#checklist">Your checklist (0 of ${p.checklist.length} ticked)</a></p>
@@ -327,6 +435,14 @@ if (topics.length)
   page("/topics", {
     title: `Java topics A to Z | ${NAME}`,
     description: `${topics.length} Java keywords, classes, methods and ideas, A to Z, each in one plain line with links to the Java Arena lessons that teach it.`,
+    // The entries are anchors on this one page, so the page is described without listing them all.
+    jsonld: [
+      collection("/topics", "Topics A to Z", `${topics.length} Java keywords, classes, methods and ideas, A to Z, each in one plain line with links to the Java Arena lessons that teach it.`),
+      breadcrumbs([
+        ["Learn", "/learn"],
+        ["Topics A to Z", "/topics"],
+      ]),
+    ],
     layout: true,
     body: `<div class="topics-page narrow"><nav class="crumbs" aria-label="Breadcrumb"><a href="${link("/learn")}">Learn</a> › <span>Topics A to Z</span></nav><div class="page-head"><h1>Topics A to Z</h1><p class="lead">${esc(TOPICS_LEAD)} <a href="${JAVA_API_URL}">Java 21's API documentation</a>.</p></div>
 <div class="topics-search" role="search"><label for="topics-q">Search the topics</label><input id="topics-q" type="search" autocomplete="off" spellcheck="false" aria-describedby="topics-count"><p id="topics-count" class="muted small" role="status">${esc(matchCount(topics.length, topics.length, ""))}</p></div>
@@ -343,7 +459,7 @@ page("/playground", {
 // Practice pages: the text that describes them, the same as the app's first view of each.
 page("/deathmatch", {
   title: `Deathmatch: Java practice drills | ${NAME}`,
-  description: "Endless quick Java drills from the lessons you've finished: predict the output, fill the blank, spot the bug, will it compile, and small programs to write. Spaced review and interview prep.",
+  description: "Endless quick Java drills from the lessons you've finished: predict the output, fill the blank, spot the bug, will it compile, and small programs to write.",
   layout: true,
   body: `<div class="lobby practice-page"><div class="page-head"><h1>Deathmatch</h1><p class="muted">Endless quick reps from the lessons you've finished: predict the output, fill the blank, spot the bug, will it compile, pick one. Every 8th rep is a boss rep, a small program you write and run for real. Drills you miss come back more often until you know them.</p><p class="muted small">Stuck on a keyword or a method? <a href="${link("/topics")}">Topics A to Z</a> says what it is in one line and links to the step that teaches it.</p></div></div>`,
 });
@@ -360,7 +476,8 @@ page("/placement", {
   body: `<div class="narrow"><div class="page-head"><h1>Placement quiz</h1><p>Already know some Java? Answer a few quick questions, one for each module${allLive ? "" : " written so far"}. The first one you miss shows where to start, and the modules before it are marked as skipped, which you can undo.</p></div></div>`,
 });
 
-page("/settings", { title: `Settings | ${NAME}`, description: "Theme, text size, the Java engine download, and your progress on this device: move it to another device with a transfer link, a QR code or a progress file.", body: `<h1>Settings</h1><p>Theme, text size, the Java engine download, and your progress. Everything here is saved in this browser only; a transfer link, a QR code or a progress file moves your progress to another device.</p>` });
+// Settings are this browser's own: not for search engines (noindex, not in the sitemap), but saved for offline use.
+page("/settings", { index: false, title: `Settings | ${NAME}`, description: "Theme, text size, the Java engine download, and your progress on this device: move it to another device with a transfer link, a QR code or a progress file.", body: `<h1>Settings</h1><p>Theme, text size, the Java engine download, and your progress. Everything here is saved in this browser only; a transfer link, a QR code or a progress file moves your progress to another device.</p>` });
 // Where a transfer link opens (/transfer/#p=...): the link is read in the browser, so the page is
 // the same for every link. Not for search engines (noindex, not in the sitemap), but saved for offline use.
 page("/transfer", {
@@ -426,10 +543,16 @@ function render(p) {
     `<meta property="og:title" content="${esc(p.title)}">`,
     `<meta property="og:description" content="${esc(p.description)}">`,
     `<meta property="og:url" content="${url}">`,
-    `<meta name="twitter:card" content="summary">`,
+    `<meta property="og:image" content="${OG_IMAGE.url}">`,
+    `<meta property="og:image:width" content="${OG_IMAGE.width}">`,
+    `<meta property="og:image:height" content="${OG_IMAGE.height}">`,
+    `<meta property="og:image:alt" content="${esc(OG_IMAGE.alt)}">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+    `<meta name="twitter:image" content="${OG_IMAGE.url}">`,
+    `<meta name="twitter:image:alt" content="${esc(OG_IMAGE.alt)}">`,
     ...FONTS,
     ...(p.preload ? [`<link rel="preload" href="${p.preload}" as="fetch" crossorigin>`] : []),
-    ...(p.jsonld ? [`<script type="application/ld+json">${JSON.stringify(p.jsonld).replace(/</g, "\\u003c")}</script>`] : []),
+    ...[p.jsonld ?? []].flat().map((j) => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, "\\u003c")}</script>`),
   ]
     .filter(Boolean)
     .join("\n    ");
@@ -453,7 +576,8 @@ fs.writeFileSync(
   ),
 );
 
-const indexed = [...pages.filter((p) => p.index).map((p) => canonical(p.route)), `${SITE}/bench/`];
+// The engine prototype (/bench/) and Settings are left out: neither is for search engines (both say noindex).
+const indexed = pages.filter((p) => p.index).map((p) => canonical(p.route));
 fs.writeFileSync(path.join(DIST, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexed.map((u) => `  <url><loc>${u}</loc></url>`).join("\n")}\n</urlset>\n`);
 fs.writeFileSync(path.join(DIST, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log(`prerender: ${pages.length} pages, 404.html, sitemap.xml with ${indexed.length} addresses`);

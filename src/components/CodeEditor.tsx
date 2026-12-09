@@ -11,6 +11,7 @@ import { linter, lintGutter, type Diagnostic as CmDiagnostic } from "@codemirror
 import type { FriendlyDiagnostic } from "../grader/grade";
 import { useResolvedTheme } from "../lib/appearance";
 import { lightEditorTheme } from "./lightTheme";
+import { engineIntent } from "./Engine";
 
 // One Dark, except that true and false get its keyword violet in place of its orange, as they do in
 // the lessons' code (the site has no orange), and the current line's number gets One Dark's text
@@ -90,7 +91,8 @@ export default function CodeEditor({ value, onChange, onRun, diagnostics = [], m
   }, [diagnostics, onRun, label, helpId, file]);
 
   return (
-    <div className="editor">
+    // Working in the editor starts the Java engine's download (src/components/Engine.tsx).
+    <div className="editor" onFocus={engineIntent} onPointerDown={engineIntent}>
       <p id={helpId} className="visually-hidden">
         Tab inserts indentation. To leave the editor with the keyboard, press Escape, then Tab. Control or Command plus Enter {runAction}.
       </p>

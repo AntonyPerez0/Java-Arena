@@ -84,12 +84,13 @@ export function prefetchModule(moduleId: string, first: string[] = []) {
 
 /**
  * Fetches one step in the background, when the browser has nothing else to do (a "Continue" link's),
- * and `code`, the lesson page's own code, so the step shows at once when it's opened.
+ * so the step shows at once when it's opened. The lesson page's own code loads when the link is
+ * about to be used (stepPageIntent in src/pages/editorPages.tsx), not here: it's the editor, too
+ * big to fetch for every visit to a page that doesn't need it.
  */
-export function prefetchStep(moduleId: string, slug: string, code?: () => Promise<unknown>) {
+export function prefetchStep(moduleId: string, slug: string) {
   return whenIdle(() => {
     loadStep(moduleId, slug).catch(() => {});
-    code?.().catch(() => {});
   });
 }
 

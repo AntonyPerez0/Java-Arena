@@ -136,7 +136,12 @@ async function runExample(page, name, stdin) {
 }
 
 // Lesson helpers. The workbench counts finished checks in data-checks.
+// The engine downloads only once it's needed (src/components/Engine.tsx): Check or Run, or a tap in the
+// editor or a blank, which is what this does.
 async function lessonReady(page) {
+  const editor = page.locator('.editor .cm-content, .workbench input.blank').first();
+  await editor.waitFor({ state: 'attached', timeout: 60_000 });
+  await editor.dispatchEvent('pointerdown');
   await page.locator('.pill-ready').waitFor({ timeout: ENGINE_TIMEOUT });
 }
 async function check(page) {
@@ -193,13 +198,43 @@ await test('every page is pre-rendered with its own title, description, canonica
 });
 await test('sitemap and robots', async () => {
   const sitemap = await (await fetch(BASE + 'sitemap.xml')).text();
-  expect(sitemap.includes('/bench/</loc>'), 'sitemap lists the prototype page');
+  expect(!sitemap.includes('/bench/'), 'the prototype page is not in the sitemap');
+  expect(!sitemap.includes('/settings/'), 'the settings page is not in the sitemap');
+  expect((await (await fetch(BASE + 'bench/')).text()).includes('<meta name="robots" content="noindex" />'), 'the prototype page is not indexed');
+  expect((await (await fetch(BASE + 'settings/')).text()).includes('<meta name="robots" content="noindex">'), 'the settings page is not indexed');
   expect(sitemap.includes('/learn/reading-input/joining-strings/</loc>'), 'sitemap lists lesson steps');
   expect(!sitemap.includes('404'), 'no 404 page in the sitemap');
   expect(!sitemap.includes('/transfer/'), 'no transfer page in the sitemap');
   expect((await (await fetch(BASE + 'transfer/')).text()).includes('<meta name="robots" content="noindex">'), 'the transfer page is not indexed');
   const robots = await (await fetch(BASE + 'robots.txt')).text();
   expect(robots.includes('Sitemap:'), 'robots.txt points to the sitemap');
+});
+await test('link previews, descriptions and structured data', async () => {
+  const head = async (p) => (await (await fetch(BASE + p)).text()).split('</head>')[0];
+  const jsonld = (html) => [...html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const types = (html) => jsonld(html).map((j) => j['@type']);
+  for (const p of ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'deathmatch/', 'playground/', 'projects/', 'pro/', 'topics/', 'about/']) {
+    const html = await head(p);
+    expect(/<meta property="og:image" content="https:\/\/[^"]+\/og-image\.png">/.test(html), `${p}: og:image, an absolute address`);
+    expect(html.includes('<meta name="twitter:card" content="summary_large_image">'), `${p}: large twitter card`);
+    const description = /<meta name="description" content="([^"]*)"/.exec(html)?.[1].replace(/&[a-z]+;|&#\d+;/g, 'x') ?? '';
+    expect(description.length >= 40 && description.length <= 160, `${p}: description of ${description.length} characters`);
+    // Nothing made up: no ratings or reviews.
+    expect(!/aggregateRating|"review"/.test(html), `${p}: no ratings or reviews`);
+  }
+  const image = await fetch(BASE + 'og-image.png');
+  expect(image.status === 200 && image.headers.get('content-type')?.includes('png'), 'the preview image is served');
+  expect(types(await head('')).includes('Course') && types(await head('')).includes('WebSite'), 'home: WebSite and Course');
+  for (const p of ['learn/', 'projects/', 'pro/', 'topics/', 'learn/printing/']) expect(types(await head(p)).includes('CollectionPage'), `${p}: CollectionPage`);
+  const lesson = jsonld(await head('learn/printing/first-program/'));
+  const crumbs = lesson.find((j) => j['@type'] === 'BreadcrumbList');
+  expect(lesson.some((j) => j['@type'] === 'LearningResource'), 'lesson: LearningResource');
+  expect(crumbs?.itemListElement.map((i) => i.name).join(' > ') === 'Learn > Module 1: Printing > Your first Java program', `lesson breadcrumbs: ${JSON.stringify(crumbs)}`);
+  expect(crumbs.itemListElement.every((i) => i.item.startsWith('https://')), 'breadcrumbs use absolute addresses');
+  const course = JSON.parse(readFileSync(new URL('../src/generated/course.json', import.meta.url), 'utf8'));
+  const proId = readProTrack(ROOT_DIR).projects[0]?.id;
+  const projectId = course.projects?.[0]?.id;
+  for (const p of ['learn/printing/', ...(projectId ? [`projects/${projectId}/`] : []), ...(proId ? [`pro/${proId}/`] : [])]) expect(types(await head(p)).includes('BreadcrumbList'), `${p}: BreadcrumbList`);
 });
 await test('home page: the app starts, credits in the footer, no errors', async () => {
   const { ctx, page, errors } = await newPage();
@@ -223,7 +258,7 @@ await test('home page: the app starts, credits in the footer, no errors', async 
     expect(!/so far|added in batches|written yet|later updates/.test(html), `${path || 'home'}: pre-rendered text calls the course unfinished`);
   }
   const learnHtml = await (await fetch(BASE + 'learn/')).text();
-  expect(learnHtml.includes("54 modules following the University of Helsinki's Java Programming MOOC, parts 1 to 14, plus 5 extra modules of Java Arena's own. All of them are online."), 'the /learn description counts the MOOC modules and the extras apart');
+  expect(learnHtml.includes("54 modules following the University of Helsinki's Java Programming MOOC (parts 1 to 14), plus 5 extra modules. All of them are online."), 'the /learn description counts the MOOC modules and the extras apart');
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });
@@ -415,6 +450,8 @@ await test('the home and course pages fetch the lesson (and the lesson page) the
   });
   // The step's lesson file and the lesson page's code have arrived, and the page has had time to use
   // them (two idle periods after both).
+  const loaded = (page) => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.responseEnd > 0).map((e) => e.name));
+  const editorCode = (names) => names.filter((n) => /\/assets\/(StepPage|SymbolBar|friendly)-[^/]*\.js$/.test(n));
   const fetched = async (page, s) => {
     await page.waitForFunction((f) => {
       const done = performance.getEntriesByType('resource').filter((e) => e.responseEnd > 0).map((e) => e.name);
@@ -424,11 +461,59 @@ await test('the home and course pages fetch the lesson (and the lesson page) the
   };
   for (const [address, button] of [['', `Continue: ${steps[1].title}`], ['learn/', `Continue: ${steps[1].title}`]]) {
     await page.goto(BASE + address);
+    const link = page.getByRole('link', { name: button });
+    await link.waitFor();
+    // The lesson file comes on its own; the editor's code (the lesson page) only once the link is about to be used.
+    await page.waitForFunction((f) => performance.getEntriesByType('resource').some((e) => e.responseEnd > 0 && e.name.endsWith(f)), `/lessons/printing/${steps[1].slug}-${steps[1].hash}.json`);
+    for (let i = 0; i < 2; i++) await page.evaluate(() => new Promise((r) => requestIdleCallback(() => r(), { timeout: 2000 })));
+    expect(editorCode(await loaded(page)).length === 0, `/${address}: the editor's code loaded before it was needed: ${editorCode(await loaded(page)).join(', ')}`);
+    await link.hover();
     await fetched(page, steps[1]);
-    await page.getByRole('link', { name: button }).click();
+    await link.click();
     await page.locator('h1:not(#loading-h)', { hasText: steps[1].title }).waitFor();
     expect(!(await page.evaluate(() => window.__sawLoading)), `no loading message after Continue on /${address}`);
   }
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
+console.log('Engine on demand');
+await test('a lesson and the playground download no Java engine until it is needed; Check then downloads it and runs the code', async () => {
+  const { ctx, page, errors } = await newPage();
+  const engineFiles = () => requests.filter((p) => p.includes('/engine/'));
+  for (const address of ['learn/printing/first-program/', 'playground/']) {
+    requests.length = 0;
+    await page.goto(BASE + address);
+    await page.locator('.editor .cm-content, .workbench input.blank').first().waitFor();
+    // Well past the load and the idle callback that used to start the download.
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(4000);
+    expect(engineFiles().length === 0, `${address}: engine requested before it was needed: ${engineFiles().join(', ')}`);
+    expect((await page.locator('.pill').count()) === 0, `${address}: no engine status before it is needed`);
+    expect((await page.getByText('Download the Java engine?').count()) === 0, `${address}: a desktop isn't asked`);
+  }
+  await page.goto(BASE + 'learn/printing/first-program/');
+  await page.locator('input.blank').first().waitFor();
+  await page.waitForTimeout(1000);
+  requests.length = 0;
+  await page.fill('input.blank', 'println');
+  // The blank's focus started the download (the pill shows it loading before Check is pressed).
+  await page.locator('.pill').first().waitFor();
+  const out = await check(page);
+  expect(out.includes('All tests passed'), out);
+  expect(engineFiles().some((p) => /javac\.wasm/.test(p)), `the engine was downloaded: ${engineFiles().join(', ')}`);
+  // Check alone also starts it, in a new page that has nothing to start from (no engine saved).
+  const fresh = await newPage();
+  await fresh.page.goto(BASE + 'learn/printing/first-program/');
+  await fresh.page.locator('input.blank').first().waitFor();
+  await fresh.page.locator('input.blank').first().evaluate((el) => {
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    set.call(el, 'println');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const out2 = await check(fresh.page);
+  expect(out2.includes('All tests passed'), out2);
+  await fresh.ctx.close();
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });
@@ -5182,6 +5267,10 @@ await test('phone: a lesson asks before downloading, the symbol bar types into t
   await page.keyboard.insertText('braces keep the blocks in line,');
   const code = await editorText(page);
   expect(code.includes('System.out.println("braces keep the blocks in line,");'), code);
+  // Each key's accessible name holds the letters and digits it shows (WCAG 2.5.3, Label in Name): "\\n" is named "\\n, newline escape".
+  const keys = await page.locator('.symkey').evaluateAll((els) => els.map((e) => [e.textContent, e.getAttribute('aria-label')]));
+  const bad = keys.filter(([text, name]) => /[a-z0-9]/i.test(text) && !name.toLowerCase().includes(text.trim().toLowerCase()));
+  expect(keys.length > 20 && bad.length === 0, `symbol keys whose name doesn't hold what they show: ${JSON.stringify(bad)}`);
   await ctx.close();
 });
 await test('phone width 320 px: no page in the sitemap scrolls sideways', async () => {

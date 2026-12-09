@@ -9,9 +9,10 @@ const thresholds = {
   "categories:seo": ["error", { minScore: 0.95, aggregationMethod: "median-run" }],
   "resource-summary:script:size": ["error", { maxNumericValue: 921600, aggregationMethod: "median" }],
 };
-// The record page is personal (made from this browser's progress), so it asks search engines not to
-// index it (noindex, like /transfer/), which Lighthouse's SEO score counts against it (is-crawlable).
-// There every other SEO check must pass instead of the category score.
+// The record page is personal (made from this browser's progress), and the engine prototype (/bench/)
+// is a test page, so both ask search engines not to index them (noindex, like /transfer/), which
+// Lighthouse's SEO score counts against them (is-crawlable). There every other SEO check must pass
+// instead of the category score.
 const seoButCrawlable = ["document-title", "meta-description", "http-status-code", "link-text", "crawlable-anchors", "hreflang", "canonical"];
 const recordAssertions = { ...thresholds, "categories:seo": "off" };
 for (const id of seoButCrawlable) recordAssertions[id] = ["error", { minScore: 1, aggregationMethod: "median-run" }];
@@ -26,8 +27,8 @@ module.exports = {
     },
     assert: {
       assertMatrix: [
-        { matchingUrlPattern: "^(?!.*/record/$).*$", assertions: thresholds },
-        { matchingUrlPattern: "/record/$", assertions: recordAssertions },
+        { matchingUrlPattern: "^(?!.*/(record|bench)/$).*$", assertions: thresholds },
+        { matchingUrlPattern: "/(record|bench)/$", assertions: recordAssertions },
       ],
     },
     upload: { target: "filesystem", outputDir: "./lhci" },

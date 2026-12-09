@@ -2,7 +2,7 @@
 // where to start, and the modules before it are skipped, which also unlocks their drills. The result
 // is saved with the progress as soon as the last question is answered (src/lib/placement.ts), so
 // it is still there after a reload; the page then shows it above the quiz.
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, X } from "lucide-react";
 import { moduleById, modules, modulePath, plan, stepPath } from "../content";
@@ -31,8 +31,14 @@ export default function Placement() {
   // shows is ignored instead of replacing an answer.
   const record = (index: number, a: Answer) => {
     setAnswers((prev) => (prev.length === index ? [...prev, a] : prev));
-    requestAnimationFrame(() => document.getElementById("quiz-h")?.focus());
   };
+  // After each answer the focus moves to the next question's heading (or the result's), so screen
+  // readers say which question it is. In the same commit as the new question, after its answer box
+  // took the focus (autoFocus), so nothing typed into the new box can be cut off by it: a frame later,
+  // it could land between a fast learner's (or a test's) typing and their Enter, and lose the answer.
+  useLayoutEffect(() => {
+    if (phase === "quiz" && i > 0) document.getElementById("quiz-h")?.focus();
+  }, [i, phase]);
   // The result is saved here, when the last question is answered, and not by a button on the
   // result page: a learner who reloads, or goes straight to the module, has it all the same.
   useEffect(() => {

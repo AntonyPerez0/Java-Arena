@@ -757,10 +757,15 @@ function GameKeys({ code, events, keys: withKeys, nodeOnly, replaying, send }: {
   const keys = useMemo(() => (withKeys ? offeredKeys(code, events) : []), [withKeys, code, events]);
   const held = useMemo(() => heldAfter(events), [events]);
   const [want, setWant] = useState<Set<string>>(() => new Set(held));
-  // Start over (or new code): nothing is held any more.
-  useEffect(() => {
+  // Start over (or new code): nothing is held any more. Set while rendering the run that forgot the
+  // events (React's way to adjust state to a new prop), not in an effect after it: an effect runs a
+  // moment after that run is on screen, so the keys showed as still held until then, and anything
+  // reading the row as soon as the run was shown (a quick press, the browser tests) saw the old keys.
+  const [eventsShown, setEventsShown] = useState(events);
+  if (events !== eventsShown) {
+    setEventsShown(events);
     if (!events.length) setWant(new Set());
-  }, [events]);
+  }
   const hint = useId();
   const toggle = (k: string) =>
     setWant((prev) => {

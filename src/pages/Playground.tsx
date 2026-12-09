@@ -109,32 +109,52 @@ export default function Playground() {
     setShared(false);
   }, []);
 
+  // Counts share links opened (and closed): only the latest one's program is shown when it's read.
+  const shareGen = useRef(0);
+  useEffect(() => () => void shareGen.current++, []);
+  const openShare = useCallback(
+    (h: string) => {
+      const g = ++shareGen.current;
+      setShareError("");
+      decodeShare(h).then(
+        (p) => {
+          if (g !== shareGen.current || !p) return;
+          setCode(p.code);
+          setStdin(p.stdin);
+          setSamples(knownSamples(p.samples));
+          setShared(true);
+          setResult(null);
+          resetWindow();
+          setLive("You opened a shared program. Your own playground program is still saved.");
+        },
+        () => g === shareGen.current && setShareError("This share link is damaged, so it couldn't be opened. Your own program is shown instead."),
+      );
+    },
+    [resetWindow],
+  );
+
   // A share link can arrive at any time: on load, pasted into this tab, or with Back and Forward.
   // Without one, the learner's own program is shown (for example after "Playground" in the menu).
   useEffect(() => {
-    setShareError("");
     if (!hash || hash === "#") {
+      shareGen.current++;
+      setShareError("");
       if (sharedRef.current) showOwn();
       return;
     }
-    let current = true;
-    decodeShare(hash).then(
-      (p) => {
-        if (!current || !p) return;
-        setCode(p.code);
-        setStdin(p.stdin);
-        setSamples(knownSamples(p.samples));
-        setShared(true);
-        setResult(null);
-        resetWindow();
-        setLive("You opened a shared program. Your own playground program is still saved.");
-      },
-      () => current && setShareError("This share link is damaged, so it couldn't be opened. Your own program is shown instead."),
-    );
-    return () => {
-      current = false;
+    openShare(hash);
+  }, [hash, showOwn, openShare]);
+  // The browser's own event for a link pasted into this tab (or Back and Forward between links).
+  // The router's hash alone can miss one: it updates in a transition, so "Back to my program" (which
+  // drops the hash) and the same link pasted right after can reach this page as one render with the
+  // hash unchanged, and the effect above wouldn't run again.
+  useEffect(() => {
+    const onHash = () => {
+      if (location.hash && location.hash !== "#") openShare(location.hash);
     };
-  }, [hash, showOwn, resetWindow]);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [openShare]);
 
   const dropHash = () => navigate({ pathname, search }, { replace: true });
 

@@ -449,13 +449,17 @@ await test('the home and course pages fetch the lesson (and the lesson page) the
     }).observe(document, { childList: true, subtree: true });
   });
   // The step's lesson file and the lesson page's code have arrived, and the page has had time to use
-  // them (two idle periods after both).
+  // them (two idle periods after both). The lesson page's code is several files fetched side by side
+  // (the import adds a modulepreload link for each: StepPage, and the editor's larger SymbolBar and
+  // friendly), and the page can't show until the last one is in, so all of them are waited for, not
+  // only StepPage, which is small and usually first.
   const loaded = (page) => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.responseEnd > 0).map((e) => e.name));
   const editorCode = (names) => names.filter((n) => /\/assets\/(StepPage|SymbolBar|friendly)-[^/]*\.js$/.test(n));
   const fetched = async (page, s) => {
     await page.waitForFunction((f) => {
-      const done = performance.getEntriesByType('resource').filter((e) => e.responseEnd > 0).map((e) => e.name);
-      return done.some((n) => n.endsWith(f)) && done.some((n) => /\/assets\/StepPage-[^/]*\.js$/.test(n));
+      const done = new Set(performance.getEntriesByType('resource').filter((e) => e.responseEnd > 0).map((e) => e.name));
+      const code = [...document.querySelectorAll('link[rel="modulepreload"]')].map((l) => l.href);
+      return [...done].some((n) => n.endsWith(f)) && code.some((h) => /\/assets\/StepPage-[^/]*\.js$/.test(h)) && code.every((h) => done.has(h));
     }, `/lessons/printing/${s.slug}-${s.hash}.json`);
     for (let i = 0; i < 2; i++) await page.evaluate(() => new Promise((r) => requestIdleCallback(() => r(), { timeout: 2000 })));
   };

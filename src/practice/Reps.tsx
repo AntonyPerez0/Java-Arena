@@ -135,7 +135,7 @@ function ChoiceRep({ drill, onAnswer }: { drill: Drill; onAnswer: Answer }) {
       [o[i], o[j]] = [o[j], o[i]];
     }
     return o;
-  }, [drill.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [drill.id]);
   // Answers are saved by the choice's own number, not its place on screen.
   const pick = (k: number) => onAnswer(String(order[k] + 1), checkAnswer(drill, String(order[k] + 1)));
   const keys = useStore((s) => s.settings.keys);

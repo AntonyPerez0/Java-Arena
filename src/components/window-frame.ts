@@ -39,6 +39,5 @@ export function useWindowFrames(ref: RefObject<HTMLElement | null>, deps: Depend
     const el = ref.current;
     if (!el) return;
     return el.classList.contains("fx-frame") ? watchFrame(el) : watchFrames(el);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 }

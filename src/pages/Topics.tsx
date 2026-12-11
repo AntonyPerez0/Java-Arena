@@ -63,7 +63,6 @@ export default function Topics() {
   useEffect(() => {
     if (query && params.get("q") !== query) setParams({ q: query }, { replace: true, preventScrollReset: true });
     // Only once, at the start.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [early] = useState(() => {
     const box = document.activeElement;

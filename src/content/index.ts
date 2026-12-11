@@ -119,7 +119,6 @@ export function useStep(moduleId: string, slug: string): { step: Step | null | u
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   // Right after a move to another step, before the effect runs: that step, if it's loaded already.
   return state.key === key ? state : { step: now(), waited: false };
@@ -200,7 +199,6 @@ export function useProject(id: string): { project: Project | null | undefined | 
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   return state.id === id ? state : { project: now(), waited: false };
 }

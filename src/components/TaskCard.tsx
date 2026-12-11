@@ -8,17 +8,12 @@ import InputText from "./InputText";
 import { GivenFileView } from "./AssetImage";
 import { FileName } from "./Results";
 import { WindowFigure } from "./WindowView";
+import { readStored, writeStored } from "../lib/storage";
 
 /** Whether the example (what the check runs and the expected output) is folded on wide screens: "open" or "folded". */
 const EXAMPLE_KEY = "java-arena-task-example";
 
-function readFolded(): boolean {
-  try {
-    return localStorage.getItem(EXAMPLE_KEY) !== "open";
-  } catch {
-    return true;
-  }
-}
+const readFolded = (): boolean => readStored(EXAMPLE_KEY) !== "open";
 
 /**
  * What the challenge asks for, set apart from the lesson so it's obvious: the task, then the exact
@@ -49,11 +44,7 @@ export default function TaskCard({ ex, task, index, total, label = "Challenge", 
   const folded = foldedChoice && !inWindow;
   const toggle = () => {
     setFolded(!folded);
-    try {
-      localStorage.setItem(EXAMPLE_KEY, folded ? "open" : "folded");
-    } catch {
-      // Private mode: the choice holds until the page is left.
-    }
+    writeStored(EXAMPLE_KEY, folded ? "open" : "folded");
   };
   const onlyOutput = shown && !shown.call && !shown.stdin && !shown.args?.length && !shown.events && !shown.files && shown.outline == null && !shown.writes;
   const example = onlyOutput ? "the expected output" : "the example and the expected output";

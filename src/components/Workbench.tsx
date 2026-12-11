@@ -14,6 +14,7 @@ import HintsPanel from "./HintsPanel";
 import { DownloadCard, EngineErrorCard, UnsupportedCard, engineIntent, useEngineAutoload, useEngineStatus } from "./Engine";
 import { WindowPanel, useWindowSession } from "./WindowView";
 import { engineSupported } from "../engine/client";
+import { readStored, writeStored } from "../lib/storage";
 
 type Props = {
   ex: Exercise;
@@ -33,12 +34,8 @@ const WIDE_TASK_KEY = "java-arena-full-task";
 const TASK_BESIDE = "(min-width: 1100px)";
 
 function readTaskOpen(): boolean {
-  try {
-    const choice = localStorage.getItem(WIDE_TASK_KEY);
-    if (choice) return choice === "open";
-  } catch {
-    // Private mode: as without a choice.
-  }
+  const choice = readStored(WIDE_TASK_KEY);
+  if (choice) return choice === "open";
   return typeof matchMedia === "function" && matchMedia(TASK_BESIDE).matches;
 }
 
@@ -196,11 +193,7 @@ export default function Workbench({ ex, progress, onChange, onPass, report, task
   const taskRef = useRef<HTMLDivElement>(null);
   const toggleTask = () => {
     setTaskOpen(!taskOpen);
-    try {
-      localStorage.setItem(WIDE_TASK_KEY, taskOpen ? "closed" : "open");
-    } catch {
-      // Private mode: the choice holds until the page is left.
-    }
+    writeStored(WIDE_TASK_KEY, taskOpen ? "closed" : "open");
   };
   // Measured as soon as the task opens or hides, in the same step, so the editor is never laid out
   // at its old height with Check pushed off the screen; the observer follows what changes the

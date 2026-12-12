@@ -17,6 +17,7 @@ import {
 } from "../engine/client";
 import { explainCrash, explainDiagnostic } from "../engine/friendly";
 import { registerServiceWorker } from "./sw-register";
+import { MOBILE_DATA_KEY, readStored, writeStored } from "../lib/storage";
 
 registerServiceWorker();
 
@@ -95,14 +96,7 @@ public class Main {
 ];
 
 // Settings kept in this browser only.
-const MOBILE_KEY = "java-arena-mobile-data";
-const allowMobile = () => {
-  try {
-    return localStorage.getItem(MOBILE_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
+const allowMobile = () => readStored(MOBILE_DATA_KEY) === "1";
 
 // ---- Engine card ----
 // Only the status line is a live region, and it changes only when the state changes; the download
@@ -144,11 +138,7 @@ async function renderEngine() {
       <label class="inline"><input type="checkbox" id="always" ${allowMobile() ? "checked" : ""}> Always download without asking</label>`;
     $("dl").onclick = () => startEngine();
     ($("always") as HTMLInputElement).onchange = (e) => {
-      try {
-        localStorage.setItem(MOBILE_KEY, (e.target as HTMLInputElement).checked ? "1" : "0");
-      } catch {
-        /* private mode */
-      }
+      writeStored(MOBILE_DATA_KEY, (e.target as HTMLInputElement).checked ? "1" : "0");
     };
   } else if (s.state === "loading") {
     const what = s.stage === "start" ? "Starting the engine..." : s.stage === "cache" ? "Loading the engine saved on this device..." : "Downloading the engine...";

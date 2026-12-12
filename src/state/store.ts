@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from "react";
 import type { PlaygroundSave } from "../lib/transfer";
 import { mergePro, setTick } from "../lib/pro.ts";
+import { MOBILE_DATA_KEY, readStored, removeStored, writeStored } from "../lib/storage.ts";
 
 /** One challenge of a step. `attempts` and `sawSolution` are saved, so a reload doesn't reset them. */
 export type ChallengeProgress = {
@@ -114,16 +115,6 @@ export type State = {
 };
 
 const KEY = "java-arena-v1";
-/** The engine test page (/bench/) keeps the "download without asking" choice under this key too. */
-const MOBILE_KEY = "java-arena-mobile-data";
-
-function read(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
 
 const freshDm = (): DmStats => ({ best: { deathmatch: 0, casual: 0, warmup: 0, interview: 0 }, runs: [], reps: 0, kills: 0, bossKills: 0, days: {} });
 
@@ -136,7 +127,7 @@ const fresh = (): State => ({
   dm: freshDm(),
   daily: {},
   placed: [],
-  settings: { theme: "system", textScale: 1, mobileData: read(MOBILE_KEY) === "1", sound: false, unlockAll: false, topicsOff: [], boss: true, keys: true },
+  settings: { theme: "system", textScale: 1, mobileData: readStored(MOBILE_DATA_KEY) === "1", sound: false, unlockAll: false, topicsOff: [], boss: true, keys: true },
 });
 
 /** Fill in anything an older save is missing. */
@@ -172,7 +163,7 @@ function normalize(s: Partial<State>): State {
 }
 
 function load(): State {
-  const raw = read(KEY);
+  const raw = readStored(KEY);
   if (!raw) return fresh();
   try {
     return normalize(JSON.parse(raw));
@@ -373,11 +364,7 @@ export function setProTick(id: string, item: string, done: boolean) {
 export function patchSettings(patch: Partial<State["settings"]>) {
   update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
   if (patch.mobileData != null) {
-    try {
-      localStorage.setItem(MOBILE_KEY, patch.mobileData ? "1" : "0");
-    } catch {
-      /* ignore */
-    }
+    writeStored(MOBILE_DATA_KEY, patch.mobileData ? "1" : "0");
   }
 }
 
@@ -387,7 +374,7 @@ export const PLAYGROUND_KEY = "java-arena-playground";
 /** The Playground's saved program, or null when there's none (or it's damaged). */
 export function readPlayground(): PlaygroundSave | null {
   try {
-    const p = JSON.parse(read(PLAYGROUND_KEY) ?? "null");
+    const p = JSON.parse(readStored(PLAYGROUND_KEY) ?? "null");
     return p && typeof p.code === "string" ? p : null;
   } catch {
     return null;
@@ -408,7 +395,7 @@ export function importProgress(next: State, playground: PlaygroundSave | null) {
   state = { ...normalize(next), importAt };
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
-    localStorage.setItem(MOBILE_KEY, state.settings.mobileData ? "1" : "0");
+    localStorage.setItem(MOBILE_DATA_KEY, state.settings.mobileData ? "1" : "0");
     if (playground) localStorage.setItem(PLAYGROUND_KEY, JSON.stringify(playground));
     else localStorage.removeItem(PLAYGROUND_KEY);
   } catch {
@@ -425,9 +412,5 @@ export function localDay(d = new Date()) {
 export function resetProgress() {
   update((s) => ({ ...fresh(), resetAt: Date.now(), settings: s.settings }));
   write();
-  try {
-    localStorage.removeItem(PLAYGROUND_KEY);
-  } catch {
-    /* ignore */
-  }
+  removeStored(PLAYGROUND_KEY);
 }

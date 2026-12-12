@@ -12,6 +12,7 @@ import SampleImages, { sampleAssets, sampleFiles } from "../components/SampleIma
 import { decodeShare, encodeShare } from "../lib/share";
 import { useTitle } from "../lib/title";
 import { PLAYGROUND_KEY as KEY } from "../state/store";
+import { readStored, writeStored } from "../lib/storage";
 
 const EXAMPLE = `import java.util.Scanner;
 
@@ -33,7 +34,7 @@ const knownSamples = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is stri
 
 function loadSaved(): Saved {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const s = JSON.parse(readStored(KEY) ?? "null");
     if (s && typeof s.code === "string") return { code: s.code, stdin: typeof s.stdin === "string" ? s.stdin : "", samples: knownSamples(s.samples) };
   } catch {
     /* ignore */
@@ -42,12 +43,8 @@ function loadSaved(): Saved {
 }
 
 function save(s: Saved) {
-  try {
-    // savedAt: a transfer keeps the program saved later (src/lib/transfer.ts).
-    localStorage.setItem(KEY, JSON.stringify({ ...s, savedAt: Date.now() }));
-  } catch {
-    /* storage full or blocked */
-  }
+  // savedAt: a transfer keeps the program saved later (src/lib/transfer.ts).
+  writeStored(KEY, JSON.stringify({ ...s, savedAt: Date.now() }));
 }
 
 function announce(r: FreeRun): string {

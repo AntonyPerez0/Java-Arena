@@ -73,7 +73,6 @@ export default function FilesEditor({ value, onChange, onRun, diagnostics = [], 
     if (!diagnostics.length || (cur && errorsIn(cur) > 0)) return;
     const first = files.findIndex((f) => errorsIn(f) > 0);
     if (first >= 0) setActive(first);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [diagnostics]);
 
   const [adding, setAdding] = useState(false);

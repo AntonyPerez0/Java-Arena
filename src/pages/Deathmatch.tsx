@@ -48,7 +48,6 @@ function Arena({ drills }: { drills: Drill[] }) {
   const bossOn = s.settings.boss && canRun;
   const topicPool = useMemo(
     () => drills.filter((d) => d.topic !== INTERVIEW && topics.includes(d.topic) && (bossOn || d.type !== "boss") && drillUnlocked(s, d)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [drills, topics.join(","), bossOn, s.settings.unlockAll, s.steps, s.drills, s.placed],
   );
   const interviewPool = useMemo(() => drills.filter((d) => d.topic === INTERVIEW && (bossOn || d.type !== "boss")), [drills, bossOn]);

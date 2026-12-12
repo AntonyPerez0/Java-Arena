@@ -52,7 +52,6 @@ function ProjectView({ summary, project, takeFocus }: { summary: ProjectSummary;
   const h1Ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (takeFocus && (document.activeElement === document.body || !document.activeElement)) h1Ref.current?.focus({ preventScroll: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const ms = project.milestones;
   const progress = useStore((s) => s.projects[project.id]);

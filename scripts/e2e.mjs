@@ -3748,7 +3748,8 @@ async function answerRep(page, right = true) {
     // frame after each answer, and that frame can land between the typing and a bare Enter.
     case 'predict':
       await page.fill('#rep-input', right ? d.answer : d.answer + ' and more');
-      await page.locator('#rep-input').press('Enter');
+      // In an answer of several lines Enter starts a new line, and Ctrl+Enter fires.
+      await page.locator('#rep-input').press(d.answer.includes('\n') ? 'Control+Enter' : 'Enter');
       break;
     case 'fill':
       await page.fill('input.blank', right ? d.answer : 'zzz');
@@ -4052,6 +4053,89 @@ await test("drill code on a phone (390 px): a long GUI line wraps under its own 
   }
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
+});
+
+await test('predict drills: Enter starts a new line when the program prints several (issue #48, reading-input-5), in Deathmatch and the placement quiz; Ctrl+Enter, Cmd+Enter and the button fire; with one line Enter fires', async () => {
+  const several = drillById.get('reading-input-5');
+  const one = drillById.get('reading-input-1');
+  expect(several?.type === 'predict' && several.answer === 'Silver: Tomas\nGold: Ines', `reading-input-5 is now ${JSON.stringify(several)}`);
+  expect(one?.type === 'predict' && !one.answer.includes('\n'), `reading-input-1 is now ${JSON.stringify(one)}`);
+  const box = (page) => page.locator('#rep-input');
+  /** Types the lines as a learner does, with Enter between them. */
+  const typeLines = async (page, lines) => {
+    for (const [i, line] of lines.entries()) {
+      if (i) {
+        await box(page).press('Enter');
+        expect((await box(page).count()) === 1 && (await box(page).inputValue()).endsWith('\n'), 'Enter fired the answer instead of starting a new line');
+      }
+      await box(page).pressSequentially(line);
+    }
+    const value = await box(page).inputValue();
+    expect(value === lines.join('\n'), `typed ${JSON.stringify(lines)}, the box has ${JSON.stringify(value)}`);
+  };
+  /** A page with a Warm-up run of just this drill. */
+  const warmUp = async (d) => {
+    const p = await newPage();
+    const due = { [d.id]: { box: 1, right: 0, wrong: 1, last: 0, due: 0 } };
+    await p.ctx.addInitScript((st) => localStorage.getItem('java-arena-v1') || localStorage.setItem('java-arena-v1', JSON.stringify(st)), practiceState({ settings: { unlockAll: true }, state: { drills: due } }));
+    await p.page.goto(BASE + 'deathmatch/');
+    await p.page.locator('.lobby .modes').waitFor();
+    await p.page.locator('.mode:has(.mode-name:text-is("Warm-up"))').click();
+    await p.page.locator(`.rep[data-drill="${d.id}"]`).waitFor();
+    return p;
+  };
+  const savedRight = (page, id) => page.waitForFunction((i) => JSON.parse(localStorage.getItem('java-arena-v1')).drills[i].right, id);
+  const fires = { 'Ctrl+Enter': (page) => box(page).press('Control+Enter'), 'Cmd+Enter': (page) => box(page).press('Meta+Enter'), 'the button': (page) => page.click('.rep-answer .btn') };
+  for (const [how, fire] of Object.entries(fires)) {
+    const { ctx, page, errors } = await warmUp(several);
+    await typeLines(page, several.answer.split('\n'));
+    if (how === 'Ctrl+Enter') {
+      await axe(page, 'a predict drill of several lines');
+      await shot(page, 'predict-several-lines');
+    }
+    await fire(page);
+    await savedRight(page, several.id);
+    expect(errors.length === 0, `${how}: ${errors.join('\n')}`);
+    await ctx.close();
+  }
+  {
+    // A miss: the review shows the answer on the lines it was typed on.
+    const { ctx, page, errors } = await warmUp(several);
+    await typeLines(page, ['Silver: Ines', 'Gold: Tomas']);
+    await box(page).press('Control+Enter');
+    await page.locator('.death').waitFor();
+    const said = await page.locator('.death .answer-cmp dd').first().innerText();
+    expect(said.trim() === 'Silver: Ines\nGold: Tomas', `You said: ${JSON.stringify(said)}`);
+    await axe(page, 'the review of an answer of several lines');
+    await shot(page, 'predict-several-lines-review');
+    expect(errors.length === 0, errors.join('\n'));
+    await ctx.close();
+  }
+  {
+    const { ctx, page, errors } = await warmUp(one);
+    await box(page).pressSequentially(one.answer);
+    await box(page).press('Enter');
+    await savedRight(page, one.id);
+    expect(errors.length === 0, errors.join('\n'));
+    await ctx.close();
+  }
+  {
+    const at = DRILLS.placement.findIndex((d) => d.type === 'predict' && d.answer.includes('\n'));
+    expect(at >= 0, 'no placement question prints several lines');
+    const { ctx, page, errors } = await newPage();
+    await page.goto(BASE + 'placement/');
+    await page.click('text=Start the quiz');
+    for (let i = 0; i <= at; i++) {
+      await page.locator('#quiz-h', { hasText: `Question ${i + 1} of ${DRILLS.placement.length}` }).waitFor();
+      await page.locator(`.rep[data-drill="${DRILLS.placement[i].id}"]`).waitFor();
+      if (i < at) await page.click("text=I don't know this yet");
+    }
+    await typeLines(page, DRILLS.placement[at].answer.split('\n'));
+    await box(page).press('Control+Enter');
+    await page.locator('#quiz-h', { hasText: `Question ${at + 2} of` }).waitFor();
+    expect(errors.length === 0, errors.join('\n'));
+    await ctx.close();
+  }
 });
 
 await test('Interview prep is open without any lesson done', async () => {

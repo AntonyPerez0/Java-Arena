@@ -1,6 +1,6 @@
 // One Deathmatch rep per drill type, and the review card after a miss. Instant types are checked in
 // the page; a boss rep is a real coding challenge, compiled and run by the Java engine.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type ReactNode } from "react";
 import { Skull } from "lucide-react";
 import type { Drill } from "../content/types";
 import { getState, useStore } from "../state/store";
@@ -77,6 +77,17 @@ function PredictRep({ drill, onAnswer }: { drill: Drill; onAnswer: Answer }) {
   const [v, setV] = useState("");
   const lines = drill.answer.split("\n").length;
   const submit = () => v.trim() && onAnswer(v, checkAnswer(drill, v));
+  const box = {
+    id: "rep-input",
+    className: "answer-input",
+    autoFocus: true,
+    value: v,
+    onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setV(e.target.value),
+    spellCheck: false,
+    autoCapitalize: "off",
+    autoComplete: "off",
+    autoCorrect: "off",
+  };
   return (
     <>
       <CodeView wrap code={drill.display} label="The code" />
@@ -89,14 +100,32 @@ function PredictRep({ drill, onAnswer }: { drill: Drill; onAnswer: Answer }) {
         }}
       >
         <label className="visually-hidden" htmlFor="rep-input">
-          What it prints{lines > 1 ? `, ${lines} lines (spaces between them are fine)` : ""}
+          What it prints{lines > 1 ? `, ${lines} lines` : ""}
         </label>
-        <input id="rep-input" className="answer-input" autoFocus placeholder={lines > 1 ? `The ${lines} lines it prints, with spaces between` : "What it prints"} value={v} onChange={(e) => setV(e.target.value)} spellCheck={false} autoCapitalize="off" autoComplete="off" autoCorrect="off" enterKeyHint="send" />
+        {lines > 1 ? (
+          // Enter starts a new line here, as in the code editor, so Ctrl+Enter (or Cmd+Enter) fires.
+          <textarea
+            {...box}
+            rows={lines}
+            placeholder={`The ${lines} lines it prints`}
+            aria-describedby="rep-input-help"
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
+              e.preventDefault();
+              submit();
+            }}
+          />
+        ) : (
+          <input {...box} placeholder="What it prints" enterKeyHint="send" />
+        )}
         <button type="submit" className="btn btn-primary">
-          Fire <kbd aria-hidden="true">↵</kbd>
+          Fire <kbd aria-hidden="true">{lines > 1 ? "Ctrl ↵" : "↵"}</kbd>
         </button>
       </form>
-      <p className="muted small">Line breaks and runs of spaces all count as one space, so the lines 1, 2 and 3 can be typed as "1 2 3".</p>
+      <p className="muted small" id="rep-input-help">
+        {lines > 1 && "Enter starts a new line; Ctrl+Enter fires. "}
+        Line breaks and runs of spaces all count as one space, so the lines 1, 2 and 3 can be typed as "1 2 3".
+      </p>
     </>
   );
 }
@@ -367,7 +396,13 @@ export function Death({ drill, given, title, sub, cleared = false, children }: {
                 <>
                   <dt>You said</dt>
                   <dd>
-                    <code>{given}</code>
+                    {drill.type === "predict" ? (
+                      <pre tabIndex={0} className="console tiny">
+                        {given}
+                      </pre>
+                    ) : (
+                      <code>{given}</code>
+                    )}
                   </dd>
                 </>
               )}

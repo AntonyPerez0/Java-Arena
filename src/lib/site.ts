@@ -12,7 +12,7 @@ export const REPORT_URL: string = (typeof __REPORT_URL__ === "string" && __REPOR
 /** Whether reports open a GitHub issue (the link's screen-reader text says so). */
 export const REPORT_ON_GITHUB = isGitHubIssue(REPORT_URL);
 
-function isGitHubIssue(target: string): boolean {
+export function isGitHubIssue(target: string): boolean {
   return /^https:\/\/github\.com\/[^/?#]+\/[^/?#]+\/issues\/new\/?$/.test(target);
 }
 export const SITE_NAME = "Java Arena";

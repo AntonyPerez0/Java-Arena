@@ -174,6 +174,7 @@ const PRERENDERED = {
   'placement/': 'Placement quiz',
   'settings/': 'Settings',
   'about/': 'About and credits',
+  'terms/': 'Terms and privacy',
   'transfer/': 'Move your progress',
   'projects/': 'Projects',
   'pro/': 'Pro Track',
@@ -189,6 +190,7 @@ await test('every page is pre-rendered with its own title, description, canonica
     expect(/<meta name="description" content="[^"]{40,}"/.test(html), `${path}: description`);
     expect(html.includes('<link rel="canonical" href="https://'), `${path}: canonical`);
     expect(html.includes('CC BY-NC-SA 4.0') && html.includes('not affiliated'), `${path}: credit and non-affiliation line`);
+    expect(html.includes(`<a href="${BASE_PATH}terms/">Terms and privacy</a>`), `${path}: the footer links to the terms`);
   }
   const lesson = await (await fetch(BASE + 'learn/printing/first-program/')).text();
   expect(lesson.includes('Getting started with programming') && lesson.includes('https://java-programming.mooc.fi/part-1/2-printing'), 'lesson page credits its MOOC sections');
@@ -203,6 +205,7 @@ await test('sitemap and robots', async () => {
   expect((await (await fetch(BASE + 'bench/')).text()).includes('<meta name="robots" content="noindex" />'), 'the prototype page is not indexed');
   expect((await (await fetch(BASE + 'settings/')).text()).includes('<meta name="robots" content="noindex">'), 'the settings page is not indexed');
   expect(sitemap.includes('/learn/reading-input/joining-strings/</loc>'), 'sitemap lists lesson steps');
+  expect(sitemap.includes('/terms/</loc>'), 'sitemap lists the terms');
   expect(!sitemap.includes('404'), 'no 404 page in the sitemap');
   expect(!sitemap.includes('/transfer/'), 'no transfer page in the sitemap');
   expect((await (await fetch(BASE + 'transfer/')).text()).includes('<meta name="robots" content="noindex">'), 'the transfer page is not indexed');
@@ -213,7 +216,7 @@ await test('link previews, descriptions and structured data', async () => {
   const head = async (p) => (await (await fetch(BASE + p)).text()).split('</head>')[0];
   const jsonld = (html) => [...html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map((m) => JSON.parse(m[1]));
   const types = (html) => jsonld(html).map((j) => j['@type']);
-  for (const p of ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'deathmatch/', 'playground/', 'projects/', 'pro/', 'topics/', 'about/']) {
+  for (const p of ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'deathmatch/', 'playground/', 'projects/', 'pro/', 'topics/', 'about/', 'terms/']) {
     const html = await head(p);
     expect(/<meta property="og:image" content="https:\/\/[^"]+\/og-image\.png">/.test(html), `${p}: og:image, an absolute address`);
     expect(html.includes('<meta name="twitter:card" content="summary_large_image">'), `${p}: large twitter card`);
@@ -235,6 +238,27 @@ await test('link previews, descriptions and structured data', async () => {
   const proId = readProTrack(ROOT_DIR).projects[0]?.id;
   const projectId = course.projects?.[0]?.id;
   for (const p of ['learn/printing/', ...(projectId ? [`projects/${projectId}/`] : []), ...(proId ? [`pro/${proId}/`] : [])]) expect(types(await head(p)).includes('BreadcrumbList'), `${p}: BreadcrumbList`);
+});
+await test('terms and privacy: the app shows the pre-rendered text, #rules and #privacy open at their sections, and About has the short version with a link', async () => {
+  const still = await newPage({ javaScriptEnabled: false });
+  await still.page.goto(BASE + 'terms/');
+  const written = await still.page.locator('#main').innerText();
+  expect(written.includes('Use it lawfully') && written.includes('Limits of liability') && written.includes('No account, no ads, no analytics'), written.slice(0, 400));
+  await still.ctx.close();
+  const { ctx, page, errors } = await newPage();
+  await page.goto(BASE + 'about/#rules');
+  await page.locator('#main h1', { hasText: 'About and credits' }).waitFor();
+  expect((await page.locator('#rules + p').innerText()).includes('lawfully') && (await page.locator('#rules + p a[href$="/terms/"]').count()) === 1, 'the short rules on About');
+  await page.locator('footer .footer-col a', { hasText: 'Terms and privacy' }).click();
+  await page.locator('#main h1', { hasText: 'Terms and privacy' }).waitFor();
+  expect((await page.locator('#main').innerText()) === written, 'the same text as the pre-rendered page');
+  for (const id of ['rules', 'privacy']) {
+    await page.goto(BASE + 'settings/');
+    await page.goto(`${BASE}terms/#${id}`);
+    await page.waitForFunction((x) => Math.abs(document.getElementById(x)?.getBoundingClientRect().top ?? 9999) < 200, id, { timeout: 5000 });
+  }
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
 });
 await test('home page: the app starts, credits in the footer, no errors', async () => {
   const { ctx, page, errors } = await newPage();
@@ -3686,6 +3710,123 @@ await test('playground: run a program with input, share it, open the link elsewh
   await ctx.close();
 });
 
+/** Opens a program in the Playground as a share link does (the uncompressed form of src/lib/share.ts). */
+const sharedLink = (code, input = '') => `playground/#src=${Buffer.from(JSON.stringify({ c: code, i: input })).toString('base64url')}`;
+await test("a shared program's notice stays until its code is changed: its input and sample images leave the notice, the link and the visitor's own program alone", async () => {
+  const { ctx, page, errors } = await newPage();
+  const own = MAIN('        System.out.println("my own program");');
+  await ctx.addInitScript((code) => localStorage.getItem('java-arena-playground') || localStorage.setItem('java-arena-playground', JSON.stringify({ code, stdin: 'mine', samples: [], savedAt: 1 })), own);
+  const code = 'import java.util.Scanner;\n\n' + MAIN('        String word = new Scanner(System.in).nextLine();\n        System.out.println(word + word);');
+  await page.goto(BASE + sharedLink(code, 'na'));
+  const notice = page.locator('.banner-info');
+  await notice.waitFor();
+  const said = await notice.innerText();
+  expect(said.includes("You opened a shared program. Java Arena didn't write or check it, so read it before you run it, and don't type passwords or personal details into it."), said);
+  expect((await notice.locator('a', { hasText: 'Terms and privacy' }).getAttribute('href')) === `${BASE_PATH}terms/`, 'the notice links to the terms');
+  await lessonReady(page);
+  const untouched = async (when) => {
+    expect((await notice.count()) === 1, `${when}: the notice is gone`);
+    expect(new URL(page.url()).hash.startsWith('#src='), `${when}: the link's program left the address`);
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('java-arena-playground')));
+    expect(kept.code.includes('my own program') && kept.stdin === 'mine' && kept.samples.length === 0, `${when}: the visitor's own program was replaced: ${JSON.stringify(kept)}`);
+  };
+  await page.fill('#pg-stdin', 'typed');
+  await untouched('after typing input');
+  const out = await check(page);
+  expect(out.includes('typedtyped'), out);
+  await untouched('after a run');
+  await page.getByRole('button', { name: 'Add a sample image' }).click();
+  await page.locator('.sample-pick').first().click();
+  await page.locator('.pg-sample').waitFor();
+  await untouched('after adding a sample image');
+  await axe(page, 'the Playground with a shared program');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await noOverflow(page, 'a shared program at 320 px');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Changing the code makes it the visitor's own: no notice, no link in the address, saved.
+  await page.click('.cm-content');
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('// changed');
+  await page.waitForFunction(() => !document.querySelector('.banner-info') && !location.hash);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('java-arena-playground')));
+  expect(kept.code.includes('// changed') && kept.stdin === 'typed', `the edited program is saved: ${JSON.stringify(kept)}`);
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+await test("a window a shared program draws is labelled as the shared program's, right above the drawing, until the visitor's own program runs", async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.goto(BASE + sharedLink(FX_COUNTER));
+  await page.locator('.banner-info').waitFor();
+  await lessonReady(page);
+  await check(page);
+  const win = page.getByRole('group', { name: 'Window: Counter' });
+  await win.waitFor();
+  const panel = page.locator('.fx-panel');
+  const line = "Drawn by a program someone shared with you, not by Java Arena. Don't type passwords or personal details.";
+  expect(/the shared program's window/i.test(await panel.locator('#fx-panel-h').innerText()), await panel.locator('#fx-panel-h').innerText());
+  expect(!/your window|your program/i.test(await panel.innerText()), `the panel calls it the visitor's: ${await panel.innerText()}`);
+  const note = panel.locator('.fx-shared-note');
+  expect((await note.innerText()) === line, 'the line');
+  expect(await note.evaluate((e) => e.nextElementSibling.matches('.fx-frame') || !!e.nextElementSibling.querySelector('.fx-frame')), 'the line is directly above the frame');
+  // It stays as the window is used.
+  const n = await runCount(page);
+  await win.getByRole('button', { name: 'Add', exact: true }).click();
+  await nextRun(page, n);
+  await win.getByText('Clicks: 1').waitFor();
+  expect((await note.count()) === 1 && (await page.locator('.banner-info').count()) === 1, 'the line and the notice stay after a click');
+  await axe(page, 'a shared window');
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction((t) => document.documentElement.dataset.theme === t, colorScheme);
+    await noOverflow(page, `a shared window at 320 px, ${colorScheme} theme`);
+    await axe(page, `a shared window at 320 px, ${colorScheme} theme`);
+  }
+  await shot(page, 'shared-window');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // After an edit the old drawing is still the shared program's; the next run's is the visitor's own.
+  await setCode(page, FX_COUNTER.replace('setTitle("Counter")', 'setTitle("Mine")'));
+  expect((await page.locator('.banner-info').count()) === 0 && (await note.count()) === 1, 'the notice goes with the edit, the old drawing keeps its line');
+  await check(page);
+  await page.getByRole('group', { name: 'Window: Mine' }).waitFor();
+  expect((await note.count()) === 0 && /your window/i.test(await panel.locator('#fx-panel-h').innerText()), 'the visitor\'s own window');
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+await test('the run worker has no network, storage or worker APIs once a program has run in it: a plain, a JUnit and a JavaFX one', async () => {
+  const { ctx, page, errors } = await newPage();
+  // Run workers normally end with their run: kept here, so the test can look into them afterwards.
+  await ctx.addInitScript(() => (Worker.prototype.terminate = () => {}));
+  await page.goto(BASE + 'playground/');
+  await lessonReady(page);
+  const NAMES = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'importScripts', 'caches', 'indexedDB', 'Worker', 'BroadcastChannel', 'FontFace', 'fonts', 'navigator'];
+  // Each run worker's APIs that are still there: a spare one (nothing ran in it yet) has them all.
+  const left = async () => {
+    const out = [];
+    for (const w of page.workers().filter((w) => /\/run\.worker-/.test(w.url()))) out.push(await w.evaluate((names) => names.filter((n) => n in globalThis), NAMES));
+    return out;
+  };
+  const used = async (runs) => {
+    const all = await left();
+    expect(all.filter((l) => l.length === 0).length === runs, `after ${runs} runs, what the run workers still have: ${JSON.stringify(all)}`);
+  };
+  expect((await left()).every((l) => l.includes('fetch')), 'a run worker loads the engine with fetch before a run');
+  await setCode(page, MAIN('        System.out.println("one");'));
+  expect((await check(page)).includes('one'), 'the first program ran');
+  await used(1);
+  // Libraries are loaded before the APIs go.
+  await setCode(page, `import static org.junit.Assert.assertEquals;\n\nimport org.junit.Test;\nimport org.junit.runner.JUnitCore;\n\npublic class Main {\n    @Test\n    public void adds() {\n        assertEquals(4, 2 + 2);\n    }\n\n    public static void main(String[] args) {\n        System.out.println("failures: " + JUnitCore.runClasses(Main.class).getFailureCount());\n    }\n}\n`);
+  const junit = await check(page);
+  expect(junit.includes('failures: 0'), junit);
+  await used(2);
+  await setCode(page, FX_COUNTER);
+  await check(page);
+  await page.getByRole('group', { name: 'Window: Counter' }).waitFor();
+  await used(3);
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
 // A program can write the window file (.arena/window.json) itself, so a shared one can put anything in it.
 await test('a shared program can\'t make the page load from another site, or take the page away; the pages allow only this site', async () => {
   const forged = (json) => `import java.nio.file.*;\nimport javafx.scene.paint.Color;\n\n` + MAIN(`        Files.createDirectories(Path.of(".arena"));\n        Files.writeString(Path.of(".arena/window.json"), ${JSON.stringify(json)});\n        System.out.println("written");`).replace('main(String[] args)', 'main(String[] args) throws Exception');
@@ -5361,7 +5502,7 @@ await test('offline: after one visit, pages and the engine work without a connec
 });
 
 console.log('Accessibility and layout');
-const PAGES = ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'learn/reading-input/joining-strings/', 'learn/calculating/tracing-values/', 'playground/', 'deathmatch/', 'daily/', 'placement/', 'settings/', 'about/', 'transfer/', 'projects/', 'pro/', 'learn/nowhere/'];
+const PAGES = ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'learn/reading-input/joining-strings/', 'learn/calculating/tracing-values/', 'playground/', 'deathmatch/', 'daily/', 'placement/', 'settings/', 'about/', 'terms/', 'transfer/', 'projects/', 'pro/', 'learn/nowhere/'];
 for (const colorScheme of ['light', 'dark']) {
   await test(`axe, ${colorScheme} theme: every page type`, async () => {
     const { ctx, page } = await newPage({ colorScheme });
@@ -5698,7 +5839,7 @@ for (const width of [360, 390]) {
   await test(`phone width ${width} px: no sideways scrolling, axe passes`, async () => {
     const { ctx, page } = await newPage({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true, colorScheme: width === 360 ? 'dark' : 'light' });
     await ctx.addInitScript(() => localStorage.setItem('java-arena-mobile-data', '1'));
-    for (const p of ['', 'learn/', 'learn/printing/', 'learn/methods/parameters/', 'learn/return-values/drawing-shapes/', 'playground/', 'about/']) {
+    for (const p of ['', 'learn/', 'learn/printing/', 'learn/methods/parameters/', 'learn/return-values/drawing-shapes/', 'playground/', 'about/', 'terms/']) {
       await page.goto(BASE + p);
       await page.locator('#main h1').first().waitFor();
       await noOverflow(page, `${p || 'home'} ${width}`);
@@ -5911,6 +6052,7 @@ const PASS_PAGES = [
   ['record', 'record/', appDrew('.record-sheet')],
   ['Settings', 'settings/', appDrew('#main h1')],
   ['About', 'about/', appDrew('#main h1')],
+  ['terms and privacy', 'terms/', appDrew('#main h1')],
   ['topics', 'topics/', appDrew('#topics-q')],
   ['the Pro Track', 'pro/', appDrew('#main h1')],
   ['page not found', 'learn/nowhere/', appDrew('#main h1')],

@@ -45,7 +45,7 @@ export const ALLOWED_HOSTS = [
   'cli.github.com',
   'desktop.github.com',
   'git-scm.com',
-  // The privacy statement of the network that delivers the site (the About page).
+  // The privacy statement of the network that delivers the site (the terms page).
   'cloudflare.com',
   // Licenses and credits.
   'creativecommons.org',

@@ -54,32 +54,14 @@ export default function About() {
       </p>
       <p>Java Arena was built with AI assistance (Claude); every solution, example and drill is compiled and run on a real JDK before the site is published.</p>
 
-      <h2>Privacy</h2>
-      <p>No account, no ads, no analytics: Java Arena doesn't collect anything about you. Your progress and code are saved in this browser's storage only. The Java engine is kept in the browser's cache so it works offline.</p>
+      <h2 id="privacy">Privacy</h2>
       <p>
-        The site is hosted on GitHub Pages and delivered through Cloudflare. As with any website, they receive your IP address and your browser's name and version when it loads a page, and use them to deliver and protect the site: see <A href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's</A> and <A href="https://www.cloudflare.com/privacypolicy/">Cloudflare's</A> privacy statements. Java Arena's own pages don't collect or store them.
-      </p>
-      {REPORT_ON_GITHUB && (
-        <p>
-          "Report a problem" opens GitHub with your code, your last result and your browser's version filled in, so GitHub receives them when you open the link. A report you submit there is public: take out anything personal first.
-        </p>
-      )}
-      <p>
-        To continue on another device, <Link to="/settings/">Settings</Link> makes a transfer link, a QR code or a progress file that carries your progress (and your code if you choose) to the other browser, which shows what would change before anything is imported; Java Arena has no server and doesn't keep a copy.
-      </p>
-      <p>
-        <Link to="/record/">Your record</Link> lists the modules and projects finished in this browser, with their dates, and prints or saves as a PDF. It is made from this browser's progress only, and nobody checks it.
+        No account, no ads, no analytics: Java Arena doesn't collect anything about you. Your progress and code are saved in this browser's storage only. The hosts that deliver the site receive your IP address, as with any website.{REPORT_ON_GITHUB && " A problem report you send opens on GitHub and is public."} The details, with what a transfer link and <Link to="/record/">your record</Link> hold, are in <Link to="/terms/">Terms and privacy</Link>.
       </p>
 
       <h2 id="rules">Rules and disclaimer</h2>
       <p>
-        A Playground link carries its program inside the link itself. Java Arena doesn't receive, store, check or endorse the programs people share, and whoever makes a link is responsible for what is in it. Don't type passwords or personal details into a program someone sent you.
-      </p>
-      <p>
-        Don't use Java Arena, or links to it, to deceive or harass anyone, to collect passwords or personal details, to attack other people's computers or sites, or to break the law or someone's copyright. If you see a link that does, please <A href={REPORT_URL}>report it</A>, without posting anyone's personal details.
-      </p>
-      <p>
-        Java Arena is a free learning site. It is provided as is, without warranty of any kind, and as far as the law allows its author isn't liable for damage from using it or from programs that other people wrote. It isn't a qualification or professional advice.
+        Use Java Arena lawfully: not to attack, deceive or harass anyone. You're responsible for the code you write, run or share, and whoever makes a Playground link is responsible for the program in it. The site is provided as is, without warranty of any kind. The full rules, and how to report misuse, are in <Link to="/terms/">Terms and privacy</Link>.
       </p>
 
       <h2>Licenses</h2>

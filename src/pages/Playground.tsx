@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Link2, Play, RotateCcw } from "lucide-react";
 import FilesEditor from "../components/FilesEditor";
 import SymbolBar from "../components/SymbolBar";
@@ -63,8 +63,10 @@ export default function Playground() {
   const [code, setCode] = useState(() => loadSaved().code);
   const [stdin, setStdin] = useState(() => loadSaved().stdin);
   const [samples, setSamples] = useState(() => loadSaved().samples);
-  // Opened from a share link: the learner's own saved program stays untouched until they edit.
+  // Opened from a share link: the learner's own saved program stays untouched until they edit the code.
   const [shared, setShared] = useState(false);
+  // The code that came with the link: a window it drew is still the shared program's after an edit, until the next run.
+  const [sharedCode, setSharedCode] = useState<string | null>(null);
   const [shareError, setShareError] = useState("");
   const [result, setResult] = useState<FreeRun | null>(null);
   const [busy, setBusy] = useState(false);
@@ -104,7 +106,11 @@ export default function Playground() {
     setStdin(s.stdin);
     setSamples(s.samples);
     setShared(false);
-  }, []);
+    setSharedCode(null);
+    // What the shared program printed and drew goes with it.
+    setResult(null);
+    resetWindow();
+  }, [resetWindow]);
 
   // Counts share links opened (and closed): only the latest one's program is shown when it's read.
   const shareGen = useRef(0);
@@ -120,9 +126,10 @@ export default function Playground() {
           setStdin(p.stdin);
           setSamples(knownSamples(p.samples));
           setShared(true);
+          setSharedCode(p.code);
           setResult(null);
           resetWindow();
-          setLive("You opened a shared program. Java Arena didn't write or check it, so don't type passwords or personal details into it. Your own playground program is still saved.");
+          setLive("You opened a shared program. Java Arena didn't write or check it, so read it before you run it, and don't type passwords or personal details into it. Your own playground program is still saved.");
         },
         () => g === shareGen.current && setShareError("This share link is damaged or too big, so it couldn't be opened. Your own program is shown instead."),
       );
@@ -155,14 +162,18 @@ export default function Playground() {
 
   const dropHash = () => navigate({ pathname, search }, { replace: true });
 
-  const edit = (next: Partial<Saved>) => {
+  /** `own`: this is the learner's program now (the Example button), whatever its code. */
+  const edit = (next: Partial<Saved>, own = false) => {
     const s = { code, stdin, samples, ...next };
     if (next.code !== undefined) setCode(next.code);
     if (next.stdin !== undefined) setStdin(next.stdin);
     if (next.samples !== undefined) setSamples(next.samples);
-    // Editing a shared program makes it this learner's own.
+    // Changing a shared program's code makes it this learner's own. With only its input or images
+    // changed it's still the shared one: the notice stays, and the learner's own program stays saved.
     if (shared) {
+      if (!own && (next.code === undefined || next.code === sharedCode)) return;
       setShared(false);
+      if (own) setSharedCode(null);
       dropHash();
     }
     save(s);
@@ -255,14 +266,14 @@ export default function Playground() {
       </div>
       {shared && (
         <div className="banner banner-info">
-          <span>Someone shared this program with you. Java Arena didn't write or check it, so don't type passwords or personal details into it. Your own playground program is still saved; editing this one replaces it.</span>
+          <p>
+            <strong>You opened a shared program.</strong> Java Arena didn't write or check it, so read it before you run it, and don't type passwords or personal details into it. See <Link to="/terms/">Terms and privacy</Link>. Your own playground program is still saved; changing this one's code replaces it.
+          </p>
           <button
             type="button"
             className="btn btn-sm"
             onClick={() => {
               showOwn();
-              setResult(null);
-              resetWindow();
               dropHash();
               // The banner (and this button) goes away: keep the keyboard focus on the page.
               headingRef.current?.focus();
@@ -312,7 +323,7 @@ export default function Playground() {
             className="btn btn-ghost"
             onClick={() => {
               if (!confirm("Replace your program with the example?")) return;
-              edit({ code: EXAMPLE, stdin: "Ada\n" });
+              edit({ code: EXAMPLE, stdin: "Ada\n" }, true);
               setResult(null);
               resetWindow();
             }}
@@ -344,7 +355,7 @@ export default function Playground() {
                 <DiagnosticList diagnostics={result.diagnostics} raw={result.javacOutput} multiFile={result.multiFile} />
               </>
             ) : null}
-            {fx.session && <WindowPanel session={fx.session} replaying={fx.replaying} replay={fx.replay} codeChanged={fx.session.code !== code} />}
+            {fx.session && <WindowPanel session={fx.session} replaying={fx.replaying} replay={fx.replay} codeChanged={fx.session.code !== code} shared={fx.session.code === sharedCode} />}
             {result.status === "ran" && (
               <>
                 <span className="lbl">Output</span>

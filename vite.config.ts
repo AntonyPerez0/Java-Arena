@@ -32,8 +32,9 @@ function skipEngineSelfLoading(): Plugin {
 // A Content-Security-Policy in every built page: scripts, styles, images and requests come from this
 // site only, so nothing a shared program draws, and no script added on the way (such as a CDN's
 // analytics), can load from or send to anywhere else. A meta tag, because GitHub Pages sets no
-// headers; the workers, which run the engine, aren't covered by a page's meta tag. Not on the dev server, whose pages
-// have scripts of its own. The inline script (the saved theme) is allowed by its hash.
+// headers; the workers, which run the engine, aren't covered by a page's meta tag (the run worker takes
+// the network and storage away from itself instead: src/engine/shut-off.ts). Not on the dev server, whose
+// pages have scripts of its own. The inline script (the saved theme) is allowed by its hash.
 function contentSecurityPolicy(): Plugin {
   return {
     name: "content-security-policy",

@@ -6,6 +6,7 @@
 // @ts-ignore - plain JavaScript module without types
 import { createRunner as createRunnerJs } from "../../engine/dist/runner/runner-host.mjs";
 import { fetchCached, libraryClasses, type Manifest } from "./manifest";
+import { shutOff } from "./shut-off";
 import type { RunInput, RunResult } from "./types";
 import { textOrBytes } from "../grader/assets";
 
@@ -58,6 +59,8 @@ self.onmessage = async (e: MessageEvent) => {
     post({ type: "fatal", message: String(err?.message ?? err) });
     return;
   }
+  // Everything is loaded: from here on this worker only runs the program, and the page ends it after the run.
+  shutOff(self);
   for (let i = first; i < inputs.length; i++) {
     post({ type: "start", index: i });
     const t = performance.now();

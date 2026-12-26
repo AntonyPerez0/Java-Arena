@@ -886,9 +886,10 @@ export function WindowPanel(props: PanelProps) {
   );
 }
 
-type PanelProps = { session: WindowSession; replaying: boolean; replay: (events: string[]) => Promise<boolean>; codeChanged: boolean };
+/** `shared`: the program came from a share link, so the panel says whose window it is (it can look like any site's sign-in). */
+type PanelProps = { session: WindowSession; replaying: boolean; replay: (events: string[]) => Promise<boolean>; codeChanged: boolean; shared?: boolean };
 
-function Panel({ session, replaying, replay, codeChanged }: PanelProps) {
+function Panel({ session, replaying, replay, codeChanged, shared = false }: PanelProps) {
   const drawn = useMemo(() => drawWindows(session.window), [session.window]);
   // The controls by their place, and the window's outline.
   const controls = useMemo(() => {
@@ -1213,7 +1214,7 @@ function Panel({ session, replaying, replay, codeChanged }: PanelProps) {
     <section ref={panelRef} className={"fx-panel" + (stale ? " fx-stale" : "")} aria-labelledby="fx-panel-h" aria-busy={replaying || undefined}>
       <div className="fx-panel-head">
         <span id="fx-panel-h" className="lbl" tabIndex={-1} ref={headingRef}>
-          Your window <span className="fx-approx">(drawn approximately)</span>
+          {shared ? "The shared program's window" : "Your window"} <span className="fx-approx">(drawn approximately)</span>
         </span>
         {replaying && (
           <span className="fx-busy">
@@ -1229,11 +1230,12 @@ function Panel({ session, replaying, replay, codeChanged }: PanelProps) {
       </div>
       <p className="fx-note">
         {game
-          ? "Java Arena draws your window and runs your program again from the start each time you run frames, tap a key, click, type, move a slider or use the mouse, with everything you did before."
-          : "Java Arena draws your window and runs your program again from the start each time you click, type, move a slider or use the mouse, with everything you did before."}
+          ? `Java Arena draws ${shared ? "the" : "your"} window and runs ${shared ? "the" : "your"} program again from the start each time you run frames, tap a key, click, type, move a slider or use the mouse, with everything you did before.`
+          : `Java Arena draws ${shared ? "the" : "your"} window and runs ${shared ? "the" : "your"} program again from the start each time you click, type, move a slider or use the mouse, with everything you did before.`}
       </p>
       {session.failed && session.window && <p className="fx-stale-note">{STALE_NOTE[session.failed]}</p>}
       {stale === "code" && <p className="fx-stale-note">Out of date: your code changed since this run. Run it again to use the window.</p>}
+      {shared && drawn.length > 0 && <p className="fx-shared-note">Drawn by a program someone shared with you, not by Java Arena. Don't type passwords or personal details.</p>}
       {!usable || !drawn.length ? (
         // No window yet (the first run left none): the outline's "No window is open." and why. A
         // window out of date or kept from before a failed run shows its end and never plays.

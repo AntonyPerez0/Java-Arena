@@ -174,6 +174,7 @@ const PRERENDERED = {
   'placement/': 'Placement quiz',
   'settings/': 'Settings',
   'about/': 'About and credits',
+  'terms/': 'Terms and privacy',
   'transfer/': 'Move your progress',
   'projects/': 'Projects',
   'pro/': 'Pro Track',
@@ -189,6 +190,7 @@ await test('every page is pre-rendered with its own title, description, canonica
     expect(/<meta name="description" content="[^"]{40,}"/.test(html), `${path}: description`);
     expect(html.includes('<link rel="canonical" href="https://'), `${path}: canonical`);
     expect(html.includes('CC BY-NC-SA 4.0') && html.includes('not affiliated'), `${path}: credit and non-affiliation line`);
+    expect(html.includes(`<a href="${BASE_PATH}terms/">Terms and privacy</a>`), `${path}: the footer links to the terms`);
   }
   const lesson = await (await fetch(BASE + 'learn/printing/first-program/')).text();
   expect(lesson.includes('Getting started with programming') && lesson.includes('https://java-programming.mooc.fi/part-1/2-printing'), 'lesson page credits its MOOC sections');
@@ -203,6 +205,7 @@ await test('sitemap and robots', async () => {
   expect((await (await fetch(BASE + 'bench/')).text()).includes('<meta name="robots" content="noindex" />'), 'the prototype page is not indexed');
   expect((await (await fetch(BASE + 'settings/')).text()).includes('<meta name="robots" content="noindex">'), 'the settings page is not indexed');
   expect(sitemap.includes('/learn/reading-input/joining-strings/</loc>'), 'sitemap lists lesson steps');
+  expect(sitemap.includes('/terms/</loc>'), 'sitemap lists the terms');
   expect(!sitemap.includes('404'), 'no 404 page in the sitemap');
   expect(!sitemap.includes('/transfer/'), 'no transfer page in the sitemap');
   expect((await (await fetch(BASE + 'transfer/')).text()).includes('<meta name="robots" content="noindex">'), 'the transfer page is not indexed');
@@ -213,7 +216,7 @@ await test('link previews, descriptions and structured data', async () => {
   const head = async (p) => (await (await fetch(BASE + p)).text()).split('</head>')[0];
   const jsonld = (html) => [...html.matchAll(/<script type="application\/ld\+json">([^<]*)<\/script>/g)].map((m) => JSON.parse(m[1]));
   const types = (html) => jsonld(html).map((j) => j['@type']);
-  for (const p of ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'deathmatch/', 'playground/', 'projects/', 'pro/', 'topics/', 'about/']) {
+  for (const p of ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'deathmatch/', 'playground/', 'projects/', 'pro/', 'topics/', 'about/', 'terms/']) {
     const html = await head(p);
     expect(/<meta property="og:image" content="https:\/\/[^"]+\/og-image\.png">/.test(html), `${p}: og:image, an absolute address`);
     expect(html.includes('<meta name="twitter:card" content="summary_large_image">'), `${p}: large twitter card`);
@@ -235,6 +238,27 @@ await test('link previews, descriptions and structured data', async () => {
   const proId = readProTrack(ROOT_DIR).projects[0]?.id;
   const projectId = course.projects?.[0]?.id;
   for (const p of ['learn/printing/', ...(projectId ? [`projects/${projectId}/`] : []), ...(proId ? [`pro/${proId}/`] : [])]) expect(types(await head(p)).includes('BreadcrumbList'), `${p}: BreadcrumbList`);
+});
+await test('terms and privacy: the app shows the pre-rendered text, #rules and #privacy open at their sections, and About has the short version with a link', async () => {
+  const still = await newPage({ javaScriptEnabled: false });
+  await still.page.goto(BASE + 'terms/');
+  const written = await still.page.locator('#main').innerText();
+  expect(written.includes('Use it lawfully') && written.includes('Limits of liability') && written.includes('No account, no ads, no analytics'), written.slice(0, 400));
+  await still.ctx.close();
+  const { ctx, page, errors } = await newPage();
+  await page.goto(BASE + 'about/#rules');
+  await page.locator('#main h1', { hasText: 'About and credits' }).waitFor();
+  expect((await page.locator('#rules + p').innerText()).includes('lawfully') && (await page.locator('#rules + p a[href$="/terms/"]').count()) === 1, 'the short rules on About');
+  await page.locator('footer .footer-col a', { hasText: 'Terms and privacy' }).click();
+  await page.locator('#main h1', { hasText: 'Terms and privacy' }).waitFor();
+  expect((await page.locator('#main').innerText()) === written, 'the same text as the pre-rendered page');
+  for (const id of ['rules', 'privacy']) {
+    await page.goto(BASE + 'settings/');
+    await page.goto(`${BASE}terms/#${id}`);
+    await page.waitForFunction((x) => Math.abs(document.getElementById(x)?.getBoundingClientRect().top ?? 9999) < 200, id, { timeout: 5000 });
+  }
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
 });
 await test('home page: the app starts, credits in the footer, no errors', async () => {
   const { ctx, page, errors } = await newPage();
@@ -5478,7 +5502,7 @@ await test('offline: after one visit, pages and the engine work without a connec
 });
 
 console.log('Accessibility and layout');
-const PAGES = ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'learn/reading-input/joining-strings/', 'learn/calculating/tracing-values/', 'playground/', 'deathmatch/', 'daily/', 'placement/', 'settings/', 'about/', 'transfer/', 'projects/', 'pro/', 'learn/nowhere/'];
+const PAGES = ['', 'learn/', 'learn/printing/', 'learn/printing/first-program/', 'learn/reading-input/joining-strings/', 'learn/calculating/tracing-values/', 'playground/', 'deathmatch/', 'daily/', 'placement/', 'settings/', 'about/', 'terms/', 'transfer/', 'projects/', 'pro/', 'learn/nowhere/'];
 for (const colorScheme of ['light', 'dark']) {
   await test(`axe, ${colorScheme} theme: every page type`, async () => {
     const { ctx, page } = await newPage({ colorScheme });
@@ -5815,7 +5839,7 @@ for (const width of [360, 390]) {
   await test(`phone width ${width} px: no sideways scrolling, axe passes`, async () => {
     const { ctx, page } = await newPage({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true, colorScheme: width === 360 ? 'dark' : 'light' });
     await ctx.addInitScript(() => localStorage.setItem('java-arena-mobile-data', '1'));
-    for (const p of ['', 'learn/', 'learn/printing/', 'learn/methods/parameters/', 'learn/return-values/drawing-shapes/', 'playground/', 'about/']) {
+    for (const p of ['', 'learn/', 'learn/printing/', 'learn/methods/parameters/', 'learn/return-values/drawing-shapes/', 'playground/', 'about/', 'terms/']) {
       await page.goto(BASE + p);
       await page.locator('#main h1').first().waitFor();
       await noOverflow(page, `${p || 'home'} ${width}`);
@@ -6028,6 +6052,7 @@ const PASS_PAGES = [
   ['record', 'record/', appDrew('.record-sheet')],
   ['Settings', 'settings/', appDrew('#main h1')],
   ['About', 'about/', appDrew('#main h1')],
+  ['terms and privacy', 'terms/', appDrew('#main h1')],
   ['topics', 'topics/', appDrew('#topics-q')],
   ['the Pro Track', 'pro/', appDrew('#main h1')],
   ['page not found', 'learn/nowhere/', appDrew('#main h1')],

@@ -9,6 +9,7 @@ import Learn from "./pages/Learn";
 import ModulePage from "./pages/ModulePage";
 import Settings from "./pages/Settings";
 import About from "./pages/About";
+import Terms from "./pages/Terms";
 import Transfer from "./pages/Transfer";
 import Record from "./pages/Record";
 import Projects from "./pages/Projects";
@@ -20,14 +21,16 @@ import { patchSettings } from "./state/store";
 import { useAppearance, useResolvedTheme } from "./lib/appearance";
 import { MOOC_LICENSE_URL, MOOC_URL, REPO_URL, REPORT_URL } from "./lib/site";
 
-/** On navigation: scroll to the top and move keyboard and screen-reader focus to the new page. */
+/** On navigation: scroll to the top (or to the section an address with #rules names) and move keyboard and screen-reader focus to the new page. */
 function RouteChange() {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   // The address focus was last moved for: the first page keeps the focus it has (StrictMode runs
   // this effect twice on the first page in development, so a "first run" flag isn't enough).
   const shown = useRef(pathname);
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const section = hash.length > 1 ? document.getElementById(hash.slice(1)) : null;
+    if (section) section.scrollIntoView();
+    else window.scrollTo(0, 0);
     if (shown.current === pathname) return;
     shown.current = pathname;
     const main = document.getElementById("main");
@@ -112,6 +115,9 @@ function Footer() {
                 <Link to="/about/">About and credits</Link>
               </li>
               <li>
+                <Link to="/terms/">Terms and privacy</Link>
+              </li>
+              <li>
                 <a href={REPO_URL} target="_blank" rel="noopener noreferrer">
                   Source on GitHub{ext}
                 </a>
@@ -138,7 +144,7 @@ function Footer() {
             ; the extra modules after the course are Java Arena's own. Java Arena's lessons are shared under the same license; the site's code is MIT licensed. Java Arena is not affiliated with or endorsed by the University of Helsinki, MOOC.fi or Oracle. Java is a registered trademark of Oracle and/or its affiliates.
           </p>
           <p>
-            Your progress stays in this browser. No account, no ads, no tracking. Provided as is, without warranty: see <Link to="/about/">rules and privacy</Link>.
+            Your progress stays in this browser. No account, no ads, no tracking. Provided as is, without warranty: see <Link to="/terms/">the terms</Link>.
           </p>
         </div>
       </div>
@@ -263,6 +269,7 @@ export default function App() {
           <Route path="/placement" element={<placementPage.Route />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/about" element={<About />} />
+          <Route path="/terms" element={<Terms />} />
           <Route path="/transfer" element={<Transfer />} />
           <Route path="/record" element={<Record />} />
           <Route path="*" element={<NotFound />} />

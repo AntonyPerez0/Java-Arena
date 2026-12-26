@@ -45,7 +45,7 @@ export default function About() {
         The expected outputs come from a real JDK ({course.jdk}) at build time, and every lesson program is run through the browser engine too, to check that both give the same result.
       </p>
       <p>
-        The lessons on graphical user interfaces use Java Arena's practice version of JavaFX, written for this site (it isn't OpenJFX's code). It has only the classes and methods those lessons use. The page draws your window approximately, and each click, bit of typing, slider move, use of the mouse, key tap or run of frames runs your program again from the start with everything done before it. A game doesn't run live: in a free run you choose the keys to hold and run some frames, and the page plays the recorded frames back as an animation. A check, <code>npm run fx-check</code>, runs every model solution and example on real OpenJFX 21 too and confirms that they show the same window contents and print the same output. For a game, the window is compared after each event line, each key and frames line included, and at the end; the frames inside one frames line are compared only through what the program prints. On your own computer, the same code runs with real JavaFX once JavaFX is installed, which the MOOC explains.
+        The lessons on graphical user interfaces use Java Arena's practice version of JavaFX, a small one made for this site (a few of its classes contain code from OpenJFX). It has only the classes and methods those lessons use. The page draws your window approximately, and each click, bit of typing, slider move, use of the mouse, key tap or run of frames runs your program again from the start with everything done before it. A game doesn't run live: in a free run you choose the keys to hold and run some frames, and the page plays the recorded frames back as an animation. A check, <code>npm run fx-check</code>, runs every model solution and example on real OpenJFX 21 too and confirms that they show the same window contents and print the same output. For a game, the window is compared after each event line, each key and frames line included, and at the end; the frames inside one frames line are compared only through what the program prints. On your own computer, the same code runs with real JavaFX once JavaFX is installed, which the MOOC explains.
       </p>
 
       <h2>How the site is checked</h2>
@@ -55,12 +55,31 @@ export default function About() {
       <p>Java Arena was built with AI assistance (Claude); every solution, example and drill is compiled and run on a real JDK before the site is published.</p>
 
       <h2>Privacy</h2>
-      <p>No account, no ads, no analytics. Your progress and code are saved in this browser's storage only. The Java engine is kept in the browser's cache so it works offline.</p>
+      <p>No account, no ads, no analytics: Java Arena doesn't collect anything about you. Your progress and code are saved in this browser's storage only. The Java engine is kept in the browser's cache so it works offline.</p>
+      <p>
+        The site is hosted on GitHub Pages and delivered through Cloudflare. As with any website, they receive your IP address and your browser's name and version when it loads a page, and use them to deliver and protect the site: see <A href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's</A> and <A href="https://www.cloudflare.com/privacypolicy/">Cloudflare's</A> privacy statements. Java Arena's own pages don't collect or store them.
+      </p>
+      {REPORT_ON_GITHUB && (
+        <p>
+          "Report a problem" opens GitHub with your code, your last result and your browser's version filled in, so GitHub receives them when you open the link. A report you submit there is public: take out anything personal first.
+        </p>
+      )}
       <p>
         To continue on another device, <Link to="/settings/">Settings</Link> makes a transfer link, a QR code or a progress file that carries your progress (and your code if you choose) to the other browser, which shows what would change before anything is imported; Java Arena has no server and doesn't keep a copy.
       </p>
       <p>
         <Link to="/record/">Your record</Link> lists the modules and projects finished in this browser, with their dates, and prints or saves as a PDF. It is made from this browser's progress only, and nobody checks it.
+      </p>
+
+      <h2 id="rules">Rules and disclaimer</h2>
+      <p>
+        A Playground link carries its program inside the link itself. Java Arena doesn't receive, store, check or endorse the programs people share, and whoever makes a link is responsible for what is in it. Don't type passwords or personal details into a program someone sent you.
+      </p>
+      <p>
+        Don't use Java Arena, or links to it, to deceive or harass anyone, to collect passwords or personal details, to attack other people's computers or sites, or to break the law or someone's copyright. If you see a link that does, please <A href={REPORT_URL}>report it</A>, without posting anyone's personal details.
+      </p>
+      <p>
+        Java Arena is a free learning site. It is provided as is, without warranty of any kind, and as far as the law allows its author isn't liable for damage from using it or from programs that other people wrote. It isn't a qualification or professional advice.
       </p>
 
       <h2>Licenses</h2>
@@ -71,6 +90,9 @@ export default function About() {
         </li>
         <li>
           The Java engine includes OpenJDK code under GPL 2.0 with the Classpath Exception, and other open-source parts under their own licenses. Details, sources and the written offer: <A href={`${REPO_URL}/blob/main/THIRD_PARTY_NOTICES.md`}>third-party notices</A> and <A href={`${REPO_URL}/blob/main/engine/SOURCES.md`}>engine sources</A>. The license texts are also published with the engine files, for example <a href={import.meta.env.BASE_URL + "engine/licenses/compiler/OpenJDK-LICENSE.txt"}>OpenJDK's license</a> and <a href={import.meta.env.BASE_URL + "engine/licenses/runner/THIRD_PARTY_LICENSES.txt"}>the runner's third-party licenses</a>.
+        </li>
+        <li>
+          The practice version of JavaFX is MIT-licensed, except a few classes that contain <A href="https://github.com/openjdk/jfx">OpenJFX</A> code, under GPL 2.0 with the Classpath Exception (<a href={import.meta.env.BASE_URL + "engine/licenses/libraries/OpenJFX-LICENSE.txt"}>license</a>); <A href={`${REPO_URL}/blob/main/engine/SOURCES.md`}>engine sources</A> lists them.
         </li>
         <li>
           The Pro Track's projects are MIT-licensed like the site's code. The libraries they use (JUnit 5 under the Eclipse Public License 2.0, H2 under the MPL 2.0 or EPL 1.0, OpenJFX under GPL 2.0 with the Classpath Exception) are downloaded by Maven from Maven Central on your computer; they aren't part of Java Arena's download.

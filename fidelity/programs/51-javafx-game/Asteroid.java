@@ -18,19 +18,17 @@ public class Asteroid extends Character {
         rotationalMovement = 0.5 - random.nextDouble();
     }
 
+    /** Corners one fifth of a turn apart around the middle, each at its own distance from it. */
     private static Polygon rock(Random random) {
-        double size = 10 + random.nextInt(10);
-        Polygon polygon = new Polygon();
-        double c1 = Math.cos(Math.PI * 2 / 5);
-        double c2 = Math.cos(Math.PI / 5);
-        double s1 = Math.sin(Math.PI * 2 / 5);
-        double s2 = Math.sin(Math.PI * 4 / 5);
-        polygon.getPoints().addAll(size, 0.0, size * c1, -1 * size * s1, -1 * size * c2, -1 * size * s2, -1 * size * c2, size * s2, size * c1, size * s1);
-        for (int i = 0; i < polygon.getPoints().size(); i++) {
-            int change = random.nextInt(5) - 2;
-            polygon.getPoints().set(i, polygon.getPoints().get(i) + change);
+        Polygon outline = new Polygon();
+        int radius = 11 + random.nextInt(9);
+        for (int corner = 0; corner < 5; corner++) {
+            double turn = Math.toRadians(72 * corner);
+            double distance = radius + random.nextDouble() * 4 - 2;
+            outline.getPoints().add(distance * Math.cos(turn));
+            outline.getPoints().add(distance * Math.sin(turn));
         }
-        return polygon;
+        return outline;
     }
 
     @Override

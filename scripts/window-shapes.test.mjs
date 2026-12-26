@@ -259,3 +259,23 @@ test("game keys: the keys offered, the keys held after the events, the lines a r
   assert.equal(nodeKeyHandlers(one(node(1, "Pane", { children: [node(2, "Rectangle")] }), { onKeyPressed: true })), false);
   assert.equal(nodeKeyHandlers(null), false);
 });
+
+test("shapes: a fill or stroke that isn't a color (the program can write the window file itself) never reaches the page", () => {
+  const bad = ["url(https://evil.example/x.svg#p)", "url(//evil.example/x)", "URL( 'https://evil.example/x' )", "var(--x, url(https://evil.example/x))", "red", "#ff0000 url(https://evil.example/x)", "#ff0000\nurl(https://evil.example/x)", { a: 1 }, ["#ff0000"], 7, true, ""];
+  const at = { translateX: 5, translateY: 5 };
+  const shapes = (c) => [
+    { n: 2, type: "Circle", radius: 5, fill: c, stroke: c, ...at },
+    { n: 3, type: "Rectangle", width: 5, height: 5, fill: c, stroke: c, ...at },
+    { n: 4, type: "Line", startX: 0, startY: 0, endX: 9, endY: 9, fill: c, stroke: c },
+    { n: 5, type: "Text", text: "Hi", x: 5, y: 5, fill: c, stroke: c },
+    { n: 6, type: "Polygon", points: [0, 0, 5, 0, 5, 5], fill: c, stroke: c },
+  ];
+  for (const c of bad)
+    for (const type of ["Pane", "VBox"]) {
+      const html = windowDrawingHtml({ windows: [{ title: "t", showing: true, scene: { root: { n: 1, type, children: shapes(c) } } }], problems: [] });
+      const colors = [...html.matchAll(/ (?:fill|stroke)="([^"]*)"/g)].map((m) => m[1]);
+      assert.ok(colors.length >= 10, `${type}: the shapes are drawn (${colors.length} colors)`);
+      assert.ok(colors.every((x) => x === "none" || /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(x)), `${JSON.stringify(c)} in a ${type}: ${colors.join(" ")}`);
+      assert.ok(!html.includes("evil.example"), JSON.stringify(c));
+    }
+});

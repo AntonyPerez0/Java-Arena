@@ -137,7 +137,9 @@ function Footer() {
             </a>
             ; the extra modules after the course are Java Arena's own. Java Arena's lessons are shared under the same license; the site's code is MIT licensed. Java Arena is not affiliated with or endorsed by the University of Helsinki, MOOC.fi or Oracle. Java is a registered trademark of Oracle and/or its affiliates.
           </p>
-          <p>Your progress stays in this browser. No account, no ads, no tracking.</p>
+          <p>
+            Your progress stays in this browser. No account, no ads, no tracking. Provided as is, without warranty: see <Link to="/about/">rules and privacy</Link>.
+          </p>
         </div>
       </div>
     </footer>

@@ -3685,6 +3685,56 @@ await test('playground: run a program with input, share it, open the link elsewh
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });
+
+// A program can write the window file (.arena/window.json) itself, so a shared one can put anything in it.
+await test('a shared program can\'t make the page load from another site, or take the page away; the pages allow only this site', async () => {
+  const forged = (json) => `import java.nio.file.*;\nimport javafx.scene.paint.Color;\n\n` + MAIN(`        Files.createDirectories(Path.of(".arena"));\n        Files.writeString(Path.of(".arena/window.json"), ${JSON.stringify(json)});\n        System.out.println("written");`).replace('main(String[] args)', 'main(String[] args) throws Exception');
+  const outside = 'url(https://outside.example/x.svg#p)';
+  const win = (root) => JSON.stringify({ windows: [{ title: 'Sign in', showing: true, scene: { root } }], problems: [] });
+  const linkTo = (code) => `playground/#src=${Buffer.from(JSON.stringify({ c: code, i: '' })).toString('base64url')}`;
+  const { ctx, page, errors } = await newPage();
+  const away = [];
+  await ctx.route((u) => u.host !== new URL(BASE).host && /^https?:$/.test(u.protocol), (r) => (away.push(r.request().url()), r.abort()));
+  await page.goto(BASE + linkTo(forged(win({ n: 1, type: 'Pane', prefWidth: 200, prefHeight: 100, children: [{ n: 2, type: 'Rectangle', width: 50, height: 50, fill: outside, stroke: outside }, { n: 3, type: 'PasswordField', text: '' }] }))));
+  await page.locator('.banner-info').waitFor();
+  const banner = await page.locator('.banner-info').innerText();
+  expect(banner.includes("didn't write or check it") && banner.includes("don't type passwords"), banner);
+  await axe(page, 'playground with a shared program');
+  await lessonReady(page);
+  expect((await page.locator('.results').count()) === 0, 'a shared program doesn\'t run by itself');
+  let out = await check(page);
+  expect(out.includes('written'), out);
+  const rect = page.locator('.results .fx-window rect').first();
+  await rect.waitFor();
+  expect((await rect.getAttribute('fill')) === '#000000' && (await rect.getAttribute('stroke')) === '#000000', 'colors that aren\'t colors are black');
+  expect(!(await page.locator('.results .fx-window').first().innerHTML()).includes('outside.example'), 'the address isn\'t in the drawing');
+  // A window file that can't be drawn: a sentence in its place, and the page and the output stay.
+  await setCode(page, forged(win({ n: 1, type: 'Pane', children: [null] })));
+  out = await check(page);
+  expect(out.includes("This window can't be drawn") && out.includes('written'), out);
+  await setCode(page, forged(win({ n: 1, type: 'Label', text: { not: 'a text' } })));
+  out = await check(page);
+  expect(out.includes("This window can't be drawn") && out.includes('written'), out);
+  expect(away.length === 0, `requests to other sites: ${away.join(' ')}`);
+  expect(errors.every((e) => !/Content.Security.Policy/i.test(e)), errors.join('\n'));
+  // The second layer: the page's Content-Security-Policy refuses other sites whatever draws them.
+  const blocked = await page.evaluate(async () => {
+    const seen = [];
+    document.addEventListener('securitypolicyviolation', (e) => seen.push(e.effectiveDirective));
+    document.body.insertAdjacentHTML('beforeend', '<svg id="csp-svg" width="9" height="9"><rect width="9" height="9" fill="url(https://outside.example/x.svg#p)"/></svg>');
+    new Image().src = 'https://outside.example/x.png';
+    const s = document.createElement('script');
+    s.src = 'https://outside.example/x.js';
+    document.body.append(s);
+    await fetch('https://outside.example/x').catch(() => {});
+    await new Promise((r) => setTimeout(r, 500));
+    return seen;
+  });
+  expect(away.length === 0, `requests the policy let through: ${away.join(' ')}`);
+  for (const d of ['img-src', 'script-src-elem', 'connect-src']) expect(blocked.includes(d), `${d} blocked: ${blocked.join(' ')}`);
+  await ctx.close();
+  for (const p of ['', 'learn/', 'playground/', 'about/', 'no-such-page/', 'bench/', 'harness/']) expect((await (await fetch(BASE + p)).text()).includes('http-equiv="Content-Security-Policy"'), `${p}: has the policy`);
+});
 await test('the task card folds its example on wide screens, so the editor has room; the choice is remembered', async () => {
   const { ctx, page, errors } = await newPage({ foldExample: true });
   await page.goto(BASE + 'learn/streams/lambdas/');

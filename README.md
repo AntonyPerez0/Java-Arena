@@ -36,7 +36,7 @@ No backend, no account, no ads. Free and non-commercial.
 
 ## Why Java Arena
 
-- **A real compiler, not a look-alike.** Your code goes through OpenJDK's `javac` 21 and runs on a JVM with the real OpenJDK 21 class library, so it accepts exactly the APIs a real JDK 21 has.
+- **A real compiler, not a look-alike.** Your code goes through OpenJDK's `javac` 21 and runs on a JVM with the real OpenJDK 21 class library, so it accepts the same language and the same core library (the `java.base` module) as a real JDK 21.
 - **Everything happens on your device.** The site is static: your code is compiled and run in the browser, not on a server. It works offline after the first visit and installs as an app.
 - **Every answer is checked against a real JDK.** The build compiles and runs every solution, example and drill on the reference JDK, and CI replays every lesson program in the browser engine and fails on any difference.
 - **Written for beginners, and for phones.** Compile errors and crashes come with plain-English explanations, hints unlock one at a time, and every page type is tested from 320 px wide against WCAG 2.2 AA.

@@ -28,7 +28,7 @@
 // handlers are real ones). Node runs this file as it is (types are stripped), so it must not need
 // compiling: no enums, namespaces or JSX.
 import { describeEvents, quoteText, windowOutline, type DrawCall, type WindowExample, type WindowNode, type WindowNumber, type WindowStage, type WindowState } from "../grader/window.ts";
-import { canvasSvg, cssFamily, imageScale, pngDataUrl } from "./window-canvas.ts";
+import { canvasSvg, color, cssFamily, imageScale, pngDataUrl } from "./window-canvas.ts";
 import { chartSize, chartSvg, textWidth, tickLabel, tickValues, unitDecimals } from "./window-charts.ts";
 
 /** CSS properties, camelCase (as React takes them). */
@@ -765,11 +765,11 @@ function shapeElement(n: WindowNode, key: string, plain: boolean): Drawn | null 
   const fill = n.fill === undefined ? (n.type === "Line" ? null : "#000000") : n.fill;
   const attrs: Record<string, string> = {
     "data-n": String(n.n),
-    fill: fill ?? "none",
+    fill: fill == null ? "none" : color(fill),
   };
   if (n.stroke != null)
     Object.assign(attrs, {
-      stroke: n.stroke,
+      stroke: color(n.stroke),
       "stroke-width": n3(strokeOf(n)),
       "stroke-linecap": "square",
       "stroke-miterlimit": "10",

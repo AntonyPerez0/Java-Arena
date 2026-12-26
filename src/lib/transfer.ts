@@ -10,6 +10,7 @@
 // field, so a damaged link or file is refused before anything changes.
 import type { ChallengeProgress, DmMode, DmStats, DrillStat, MilestoneProgress, ProProgress, ProTick, ProjectProgress, RunRecord, State, StepProgress, Theme } from "../state/store";
 import { mergePro, tickCount, type ProChecklists } from "./pro.ts";
+import { inflate } from "./share.ts";
 
 /** The format version of links and files. A newer one is refused with a message to reload the site. */
 export const TRANSFER_VERSION = 1;
@@ -434,6 +435,9 @@ export async function encodeTransfer(t: Transfer, compress = typeof CompressionS
   return "p=" + toBase64Url(bytes ?? storedDeflate(json));
 }
 
+/** The most a transfer link may unpack to: as much as a progress file may hold (src/components/Transfer.tsx). */
+const MAX_TRANSFER_BYTES = 50_000_000;
+
 /** Whether an address's hash is a transfer link's. */
 export const isTransferHash = (hash: string) => /^#?p=/.test(hash);
 
@@ -444,7 +448,7 @@ export async function decodeTransfer(hash: string): Promise<Transfer> {
   if (typeof DecompressionStream === "undefined") throw new TransferError("unsupported", "This browser can't read transfer links. Use a progress file instead, or a newer browser.");
   let json: unknown;
   try {
-    const bytes = await pipe(fromBase64Url(m[1]), new DecompressionStream("deflate-raw"));
+    const bytes = await inflate(fromBase64Url(m[1]), MAX_TRANSFER_BYTES);
     json = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch {
     throw new TransferError("damaged", "This transfer link is incomplete or damaged (some apps cut long links), so nothing was changed. Try a progress file instead.");

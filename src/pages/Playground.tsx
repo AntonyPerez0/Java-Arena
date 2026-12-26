@@ -122,9 +122,9 @@ export default function Playground() {
           setShared(true);
           setResult(null);
           resetWindow();
-          setLive("You opened a shared program. Your own playground program is still saved.");
+          setLive("You opened a shared program. Java Arena didn't write or check it, so don't type passwords or personal details into it. Your own playground program is still saved.");
         },
-        () => g === shareGen.current && setShareError("This share link is damaged, so it couldn't be opened. Your own program is shown instead."),
+        () => g === shareGen.current && setShareError("This share link is damaged or too big, so it couldn't be opened. Your own program is shown instead."),
       );
     },
     [resetWindow],
@@ -212,7 +212,15 @@ export default function Playground() {
   };
 
   const share = async () => {
-    const url = new URL(location.pathname, location.origin).href + "#" + (await encodeShare({ code, stdin, samples }));
+    let part: string;
+    try {
+      part = await encodeShare({ code, stdin, samples });
+    } catch {
+      setLink("");
+      tell("This program and its input are too big for a link.");
+      return;
+    }
+    const url = new URL(location.pathname, location.origin).href + "#" + part;
     setLink(url);
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
       try {
@@ -247,7 +255,7 @@ export default function Playground() {
       </div>
       {shared && (
         <div className="banner banner-info">
-          <span>You opened a shared program. Your own playground program is still saved; editing this one replaces it.</span>
+          <span>Someone shared this program with you. Java Arena didn't write or check it, so don't type passwords or personal details into it. Your own playground program is still saved; editing this one replaces it.</span>
           <button
             type="button"
             className="btn btn-sm"

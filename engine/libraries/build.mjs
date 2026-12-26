@@ -4,8 +4,9 @@
 //
 //   junit4.bin  JUnit 4 with Hamcrest (the unit testing lessons): the class files of the pinned
 //               jars from Maven Central, unchanged.
-//   javafx.bin  Java Arena's practice version of JavaFX (the GUI lessons): our own code, compiled
-//               from engine/libraries/javafx/src with the reference JDK's javac.
+//   javafx.bin  Java Arena's practice version of JavaFX (the GUI lessons), compiled from
+//               engine/libraries/javafx/src with the reference JDK's javac: our own code, but for the
+//               files whose header says they contain OpenJFX's (GPL-2.0 with the Classpath Exception).
 //
 // Usage: node engine/libraries/build.mjs
 // Writes engine/dist/libraries/: junit4.bin, javafx.bin, manifest.json and licenses/. The jars are
@@ -158,6 +159,11 @@ function writeArchive(name, classes) {
 const downloads = [];
 for (const jar of JARS) downloads.push(await jarBytes(jar));
 const javafx = compileJavaFX();
+// The sources that carry OpenJFX's copyright header (its code, changed for this site).
+const openjfx = filesUnder(javafxSources)
+  .filter((f) => f.endsWith('.java') && /Copyright \(c\) .*Oracle/.test(readFileSync(f, 'utf8')))
+  .map((f) => relative(javafxSources, f).split('\\').join('/'))
+  .sort();
 
 const classes = new Map();
 const manifest = { files: [], sources: [], own: [] };
@@ -180,14 +186,19 @@ for (const [k, jar] of JARS.entries()) {
   console.log(`${jar.name} ${jar.version}: ${n} classes`);
 }
 
+writeFileSync(join(out, 'licenses', 'OpenJFX-LICENSE.txt'), readFileSync(join(root, 'engine', 'libraries', 'javafx', 'OpenJFX-LICENSE.txt')));
 manifest.files.push(writeArchive('junit4.bin', classes));
-manifest.files.push({ ...writeArchive('javafx.bin', javafx.classes), note: "Java Arena's own code (MIT, like the rest of the site): no third-party license" });
+manifest.files.push({ ...writeArchive('javafx.bin', javafx.classes), note: `Java Arena's own code (MIT), with ${openjfx.length} source files that contain OpenJFX code (GPL-2.0 with the Classpath Exception)` });
 manifest.own.push({
   name: "Java Arena's practice version of JavaFX",
   file: 'javafx.bin',
   source: 'engine/libraries/javafx/src',
   sourceFiles: javafx.sources,
   javac: `${javafx.version} (--release 21 -g -XDstringConcat=inline)`,
-  license: "MIT: Java Arena's own code, written for this site (not OpenJFX's code)",
+  license: "MIT, but for the files listed in openjfxFiles",
+  openjfxFiles: openjfx,
+  openjfxLicense: 'GPL-2.0-only WITH Classpath-exception-2.0',
+  openjfxSource: 'https://github.com/openjdk/jfx tag 21-ga',
+  licenseFile: 'licenses/OpenJFX-LICENSE.txt',
 });
 writeFileSync(join(out, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');

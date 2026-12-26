@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import proTrack from "./scripts/pro-track/vite-plugin.mjs";
 
@@ -28,13 +29,44 @@ function skipEngineSelfLoading(): Plugin {
   };
 }
 
+// A Content-Security-Policy in every built page: scripts, styles, images and requests come from this
+// site only, so nothing a shared program draws, and no script added on the way (such as a CDN's
+// analytics), can load from or send to anywhere else. A meta tag, because GitHub Pages sets no
+// headers; the workers, which run the engine, aren't covered by a page's meta tag. Not on the dev server, whose pages
+// have scripts of its own. The inline script (the saved theme) is allowed by its hash.
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: "content-security-policy",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(html) {
+        const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+        const policy = [
+          "default-src 'self'",
+          ["script-src 'self'", ...inline].join(" "),
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob:",
+          "font-src 'self' data:",
+          "object-src 'none'",
+          "base-uri 'self'",
+          "form-action 'self'",
+        ].join("; ");
+        const charset = '<meta charset="UTF-8" />';
+        if (!html.includes(charset)) throw new Error("content-security-policy: a page has lost its charset tag");
+        return html.replace(charset, () => `${charset}\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+      },
+    },
+  };
+}
+
 // Pages live at real paths so each can be indexed. CI sets BASE_PATH to /<repo>/ when
 // publishing to a github.io project page.
 export default defineConfig({
   base: process.env.BASE_PATH ?? "/",
   // Where "Report a problem" goes (src/lib/site.ts): REPORT_URL, for a copy hosted by someone else.
   define: { __REPORT_URL__: JSON.stringify(process.env.REPORT_URL || null) },
-  plugins: [skipEngineSelfLoading(), react(), proTrack(import.meta.dirname)],
+  plugins: [skipEngineSelfLoading(), react(), proTrack(import.meta.dirname), contentSecurityPolicy()],
   worker: { format: "es", plugins: () => [skipEngineSelfLoading()] },
   build: {
     target: "es2022",

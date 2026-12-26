@@ -50,8 +50,12 @@ function numbers(list: WindowNumber[] | undefined, count?: number): number[] | n
   return out;
 }
 
-/** A color of the JSON (#rrggbb or #rrggbbaa), or black when it isn't one. */
-const color = (c: string | undefined) => (c && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c) ? c : "#000000");
+/**
+ * A color of the JSON (#rrggbb or #rrggbbaa), or black when it isn't one. The JSON is a file the
+ * program can write itself, so every color goes through this before it reaches the page: an
+ * unchecked one, such as url(https://...), would make the browser fetch that address.
+ */
+export const color = (c: unknown): string => (typeof c === "string" && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(c) ? c : "#000000");
 
 /** A call's line width: positive and finite, else JavaFX's default 1. */
 const lineWidth = (c: DrawCall) => {

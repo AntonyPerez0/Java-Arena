@@ -17,6 +17,7 @@ import { Fragment, createElement, useCallback, useEffect, useId, useLayoutEffect
 import { RotateCcw } from "lucide-react";
 import { rerun, timeLimitFor, type CompiledProgram, type FreeRun } from "../grader/grade";
 import { NOT_SHOWN_NOTE, keyName, mouseNotices, neverShown, quoteText, windowOutline, type DrawCall, type OutlineLine, type WindowCheck, type WindowState } from "../grader/window";
+import WindowBoundary from "./WindowBoundary";
 import { TITLE_BUTTONS_SVG, WIDE_NOTE, drawWindows, drawingLabel, outlineLines, sliderValueText, type Drawn, type DrawnControl, type DrawnWindow } from "./window-drawing";
 import { paintCalls } from "./window-canvas";
 import { useWindowFrames } from "./window-frame";
@@ -475,7 +476,15 @@ function Frame({ label, focusable, deps, anim, children }: { label: string; focu
  * earlier run, out of date or after a failed run) it shows the window after the last event and
  * never plays by itself.
  */
-export function WindowDrawing({ window: w, label, autoplay = true }: { window: WindowState | null | undefined; label?: string; autoplay?: boolean }) {
+export function WindowDrawing(props: { window: WindowState | null | undefined; label?: string; autoplay?: boolean }) {
+  return (
+    <WindowBoundary of={props.window}>
+      <Drawing {...props} />
+    </WindowBoundary>
+  );
+}
+
+function Drawing({ window: w, label, autoplay = true }: { window: WindowState | null | undefined; label?: string; autoplay?: boolean }) {
   const drawn = useMemo(() => drawWindows(w), [w]);
   const player = usePlayer(drawn.length ? w : null, 1, autoplay);
   if (!drawn.length) return <p className="fx-none">{windowOutline(w)}</p>;
@@ -869,7 +878,17 @@ const STALE_NOTE: Record<Exclude<WindowFailure, false>, string> = {
  * then is kept, on top of what the run did to the field. "Start over" forgets the events. A drawing
  * the latest run (or the code) left behind is marked out of date and can't be used.
  */
-export function WindowPanel({ session, replaying, replay, codeChanged }: { session: WindowSession; replaying: boolean; replay: (events: string[]) => Promise<boolean>; codeChanged: boolean }) {
+export function WindowPanel(props: PanelProps) {
+  return (
+    <WindowBoundary of={props.session.window}>
+      <Panel {...props} />
+    </WindowBoundary>
+  );
+}
+
+type PanelProps = { session: WindowSession; replaying: boolean; replay: (events: string[]) => Promise<boolean>; codeChanged: boolean };
+
+function Panel({ session, replaying, replay, codeChanged }: PanelProps) {
   const drawn = useMemo(() => drawWindows(session.window), [session.window]);
   // The controls by their place, and the window's outline.
   const controls = useMemo(() => {

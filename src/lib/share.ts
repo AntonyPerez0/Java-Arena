@@ -15,15 +15,43 @@ const fromBase64Url = (text: string) => {
   return Uint8Array.from(b, (c) => c.charCodeAt(0));
 };
 
+/** The largest program a link carries, unpacked. A small link can unpack to far more, which would freeze the page. */
+export const MAX_SHARED_BYTES = 1_000_000;
+
 async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream): Promise<Uint8Array> {
   // Blob wants bytes backed by a plain ArrayBuffer.
   const out = new Blob([bytes as Uint8Array<ArrayBuffer>]).stream().pipeThrough(stream);
   return new Uint8Array(await new Response(out).arrayBuffer());
 }
 
-/** The part after # for a share link: "code=<compressed>" or, without CompressionStream, "src=<plain>". */
+/** Unpacks deflate-raw bytes; throws as soon as there are more than `limit`. */
+export async function inflate(bytes: Uint8Array, limit: number): Promise<Uint8Array> {
+  const reader = new Blob([bytes as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      void reader.cancel().catch(() => {});
+      throw new Error("too big");
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+}
+
+/** The part after # for a share link: "code=<compressed>" or, without CompressionStream, "src=<plain>". Throws when the program is too big for one. */
 export async function encodeShare(p: SharedProgram): Promise<string> {
   const json = new TextEncoder().encode(JSON.stringify({ c: p.code, i: p.stdin, ...(p.samples?.length ? { a: p.samples } : {}) }));
+  if (json.length > MAX_SHARED_BYTES) throw new Error("too big");
   if (typeof CompressionStream !== "undefined") {
     try {
       return "code=" + toBase64Url(await pipe(json, new CompressionStream("deflate-raw")));
@@ -39,7 +67,8 @@ export async function decodeShare(hash: string): Promise<SharedProgram | null> {
   const m = /^#(code|src)=([A-Za-z0-9_-]+)$/.exec(hash);
   if (!m) return null;
   let bytes: Uint8Array = fromBase64Url(m[2]);
-  if (m[1] === "code") bytes = await pipe(bytes, new DecompressionStream("deflate-raw"));
+  if (m[1] === "code") bytes = await inflate(bytes, MAX_SHARED_BYTES);
+  if (bytes.length > MAX_SHARED_BYTES) throw new Error("too big");
   const data = JSON.parse(new TextDecoder().decode(bytes));
   if (typeof data?.c !== "string") throw new Error("not a Java Arena program");
   const samples = Array.isArray(data.a) ? data.a.filter((x: unknown): x is string => typeof x === "string") : [];

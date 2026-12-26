@@ -240,7 +240,7 @@ export default function Home() {
             </details>
             <details>
               <summary>Where is my progress saved?</summary>
-              <p>In this browser only (its local storage). There's no account and nothing is sent to a server. Clearing the browser's site data removes it.</p>
+              <p>In this browser only (its local storage). There's no account, and your progress isn't sent to a server. Clearing the browser's site data removes it.</p>
             </details>
             <details>
               <summary>I found a mistake. What should I do?</summary>

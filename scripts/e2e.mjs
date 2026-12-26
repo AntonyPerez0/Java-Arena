@@ -3686,6 +3686,40 @@ await test('playground: run a program with input, share it, open the link elsewh
   await ctx.close();
 });
 
+await test('the run worker has no network, storage or worker APIs once a program has run in it: a plain, a JUnit and a JavaFX one', async () => {
+  const { ctx, page, errors } = await newPage();
+  // Run workers normally end with their run: kept here, so the test can look into them afterwards.
+  await ctx.addInitScript(() => (Worker.prototype.terminate = () => {}));
+  await page.goto(BASE + 'playground/');
+  await lessonReady(page);
+  const NAMES = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'importScripts', 'caches', 'indexedDB', 'Worker', 'BroadcastChannel', 'navigator'];
+  // Each run worker's APIs that are still there: a spare one (nothing ran in it yet) has them all.
+  const left = async () => {
+    const out = [];
+    for (const w of page.workers().filter((w) => /\/run\.worker-/.test(w.url()))) out.push(await w.evaluate((names) => names.filter((n) => n in globalThis), NAMES));
+    return out;
+  };
+  const used = async (runs) => {
+    const all = await left();
+    expect(all.filter((l) => l.length === 0).length === runs, `after ${runs} runs, what the run workers still have: ${JSON.stringify(all)}`);
+  };
+  expect((await left()).every((l) => l.includes('fetch')), 'a run worker loads the engine with fetch before a run');
+  await setCode(page, MAIN('        System.out.println("one");'));
+  expect((await check(page)).includes('one'), 'the first program ran');
+  await used(1);
+  // Libraries are loaded before the APIs go.
+  await setCode(page, `import static org.junit.Assert.assertEquals;\n\nimport org.junit.Test;\nimport org.junit.runner.JUnitCore;\n\npublic class Main {\n    @Test\n    public void adds() {\n        assertEquals(4, 2 + 2);\n    }\n\n    public static void main(String[] args) {\n        System.out.println("failures: " + JUnitCore.runClasses(Main.class).getFailureCount());\n    }\n}\n`);
+  const junit = await check(page);
+  expect(junit.includes('failures: 0'), junit);
+  await used(2);
+  await setCode(page, FX_COUNTER);
+  await check(page);
+  await page.getByRole('group', { name: 'Window: Counter' }).waitFor();
+  await used(3);
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+
 // A program can write the window file (.arena/window.json) itself, so a shared one can put anything in it.
 await test('a shared program can\'t make the page load from another site, or take the page away; the pages allow only this site', async () => {
   const forged = (json) => `import java.nio.file.*;\nimport javafx.scene.paint.Color;\n\n` + MAIN(`        Files.createDirectories(Path.of(".arena"));\n        Files.writeString(Path.of(".arena/window.json"), ${JSON.stringify(json)});\n        System.out.println("written");`).replace('main(String[] args)', 'main(String[] args) throws Exception');

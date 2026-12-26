@@ -2,7 +2,7 @@
 // for a copy hosted by someone else (REPORT_URL) a GitHub issue, an email or another address. Run: npm run test:unit
 import test from "node:test";
 import assert from "node:assert/strict";
-import { REPORT_ON_GITHUB, REPORT_URL, REPO_URL, reportAddress } from "../src/lib/site.ts";
+import { CONTACT, CONTACT_EMAIL, REPORT_ON_GITHUB, REPORT_URL, REPO_URL, contactFor, reportAddress, reportProgramUrl } from "../src/lib/site.ts";
 
 test("by default reports go to this repository's issues, and the source stays the repository", () => {
   assert.equal(REPORT_URL, "https://github.com/AntonyPerez0/Java-Arena/issues/new");
@@ -27,4 +27,40 @@ test("any other address is used as it is", () => {
   assert.equal(reportAddress("https://forms.example.edu/java-arena", "t", "b"), "https://forms.example.edu/java-arena");
   assert.equal(reportAddress("mailto:a@example.edu?subject=Java%20Arena", "t", "b"), "mailto:a@example.edu?subject=Java%20Arena");
   assert.equal(reportAddress("https://github.com/someone/their-copy/issues", "t", "b"), "https://github.com/someone/their-copy/issues");
+});
+
+test("the author's address is shown only where reports go to this repository", () => {
+  assert.equal(CONTACT_EMAIL, "contact@javaarena.com");
+  assert.equal(CONTACT, CONTACT_EMAIL);
+  for (const report of ["https://github.com/someone/their-copy/issues/new", "mailto:java-arena@example.edu", "https://forms.example.edu/java-arena"]) assert.equal(contactFor(report), null);
+});
+
+test("a shared program is reported by email with its link, which is left out when the address would be too long", () => {
+  const read = (href) => {
+    const u = new URL(href);
+    assert.equal(u.protocol + u.pathname, `mailto:${CONTACT_EMAIL}`);
+    assert.doesNotMatch(href, /[\s+"<>]/);
+    assert.equal(u.searchParams.get("subject"), "Report a shared program on Java Arena");
+    return u.searchParams.get("body");
+  };
+  const link = "https://javaarena.com/playground/#code=ab_c-9";
+  const body = "What does this program do that it shouldn't?\r\n\r\nWhere did you find the link?\r\n\r\nThe link:\r\n";
+  assert.equal(read(reportProgramUrl(link)), body + link);
+  assert.ok(reportProgramUrl(link).includes("%23code%3Dab_c-9"));
+  const room = 1899 - reportProgramUrl(link).length;
+  const longest = reportProgramUrl(link + "x".repeat(room));
+  assert.equal(longest.length, 1899);
+  assert.ok(read(longest).endsWith("x"));
+  assert.equal(read(reportProgramUrl(link + "x".repeat(room + 1))), `${body}(please paste it here)`);
+});
+
+test("in a copy a shared program is reported at its REPORT_URL, never to the author; a public issue leaves the link out", () => {
+  const link = "https://copy.example.edu/playground/#code=abc";
+  const mail = reportProgramUrl(link, "mailto:java-arena@example.edu");
+  assert.ok(mail.startsWith("mailto:java-arena@example.edu?subject=") && mail.includes(encodeURIComponent(link)));
+  const issue = reportProgramUrl(link, "https://github.com/someone/their-copy/issues/new");
+  assert.ok(issue.startsWith("https://github.com/someone/their-copy/issues/new?"));
+  assert.match(new URL(issue).searchParams.get("body"), /public: leave out the working link/);
+  assert.doesNotMatch(issue, /abc/);
+  assert.equal(reportProgramUrl(link, "https://forms.example.edu/java-arena"), "https://forms.example.edu/java-arena");
 });

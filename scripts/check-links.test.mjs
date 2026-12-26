@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { checkLinks, externalProblem, htmlLinks, markdownLinks, markdownStrings, resolveInternal } from './check-links.mjs';
+import { checkLinks, externalProblem, htmlLinks, markdownLinks, markdownStrings, openEmails, resolveInternal } from './check-links.mjs';
 
 const BASE = '/Java-Arena/';
 const page = (body, extra = '') => `<!doctype html><html><head><link rel="canonical" href="https://antonyperez0.github.io/Java-Arena/${extra}"></head><body><a href="https://github.com/AntonyPerez0/Java-Arena">Source</a>${body}</body></html>`;
@@ -77,6 +77,17 @@ test('external links: hosts on the list pass, others and link shorteners fail, i
   assert.match(problems[0], /index\.html: a host not on the list.*example\.com/);
   assert.match(problems[1], /one\.json: a link shortener: https:\/\/bit\.ly\/abc/);
   assert.match(problems[2], /a\.yaml: not https: http:\/\/openjdk\.org/);
+});
+
+test('an email address must be between the email_off comments, in every page', async () => {
+  const mail = '<a href="mailto:contact@javaarena.com">contact@javaarena.com</a>';
+  const kept = `<!--email_off-->${mail}<!--/email_off-->`;
+  assert.deepEqual(await site({ 'dist/index.html': page(`${kept} and ${kept}`) }), []);
+  const problems = await site({ 'dist/index.html': page(kept), 'dist/404.html': page(`${kept}${mail}${kept}`) });
+  assert.equal(problems.length, 2);
+  assert.match(problems[0], /404\.html: mailto:contact@javaarena\.com isn't between/);
+  assert.match(problems[1], /404\.html: contact@javaarena\.com isn't between/);
+  assert.deepEqual(openEmails('<a href="mailto:a@example.edu?subject=x">Report</a>'), ['mailto:a@example.edu?subject=x']);
 });
 
 test('markdown links: code blocks and inline code are not links; bare addresses and [text](address) are', () => {

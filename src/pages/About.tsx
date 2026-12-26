@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { course } from "../content";
-import { MOOC_LICENSE_URL, MOOC_URL, REPO_URL, REPORT_ON_GITHUB, REPORT_URL } from "../lib/site";
+import { CONTACT, MOOC_LICENSE_URL, MOOC_URL, REPO_URL, REPORT_ON_GITHUB, REPORT_URL } from "../lib/site";
 import { useTitle } from "../lib/title";
 
 const ext = <span className="visually-hidden"> (opens in a new tab)</span>;
@@ -56,7 +56,7 @@ export default function About() {
 
       <h2 id="privacy">Privacy</h2>
       <p>
-        No account, no ads, no analytics: Java Arena doesn't collect anything about you. Your progress and code are saved in this browser's storage only. The hosts that deliver the site receive your IP address, as with any website.{REPORT_ON_GITHUB && " A problem report you send opens on GitHub and is public."} The details, with what a transfer link and <Link to="/record/">your record</Link> hold, are in <Link to="/terms/">Terms and privacy</Link>.
+        No account, no ads, no analytics: the site doesn't collect anything about you. Your progress and code are saved in this browser's storage only. The hosts that deliver the site receive your IP address, as with any website.{REPORT_ON_GITHUB && " A problem report you send opens on GitHub and is public."} The details, with what a transfer link and <Link to="/record/">your record</Link> hold, are in <Link to="/terms/">Terms and privacy</Link>.
       </p>
 
       <h2 id="rules">Rules and disclaimer</h2>
@@ -89,6 +89,11 @@ export default function About() {
       <p>
         The source is on <A href={REPO_URL}>GitHub</A>. Found a mistake? Every challenge has a "Report a problem" link, or <A href={REPORT_URL}>{REPORT_ON_GITHUB ? "open an issue" : "send a report"}</A>. Settings for the theme, text size and the engine download are on the <Link to="/settings/">settings page</Link>.
       </p>
+      {CONTACT && (
+        <p>
+          Contact: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+        </p>
+      )}
     </div>
   );
 }

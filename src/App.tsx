@@ -19,7 +19,7 @@ import { dailyPage, deathmatchPage, placementPage, playgroundPage, proProjectPag
 export { loadPlayground, loadPractice, loadProProject, loadProjectPage, loadStepPage, loadTopics } from "./pages/editorPages";
 import { patchSettings } from "./state/store";
 import { useAppearance, useResolvedTheme } from "./lib/appearance";
-import { MOOC_LICENSE_URL, MOOC_URL, REPO_URL, REPORT_URL } from "./lib/site";
+import { CONTACT, MOOC_LICENSE_URL, MOOC_URL, REPO_URL, REPORT_URL } from "./lib/site";
 
 /** On navigation: scroll to the top (or to the section an address with #rules names) and move keyboard and screen-reader focus to the new page. */
 function RouteChange() {
@@ -127,6 +127,11 @@ function Footer() {
                   Report a problem{ext}
                 </a>
               </li>
+              {CONTACT && (
+                <li>
+                  <a href={`mailto:${CONTACT}`}>Contact</a>
+                </li>
+              )}
             </ul>
           </div>
         </div>

@@ -66,3 +66,9 @@ test("the footer of the app and of the pre-rendered pages, the About page and th
   // Links to the short rules on the About page from before keep working.
   assert.ok(source("src/pages/About.tsx").includes('<h2 id="rules">'));
 });
+
+test("changes to the terms apply from their date on, and the page says which law applies", () => {
+  const changes = text(html.slice(html.indexOf("<h2>Changes to these terms</h2>")));
+  assert.ok(changes.includes('Changes apply from the "Last updated" date at the top, not to anything before it.'));
+  assert.ok(changes.includes("The laws of the State of California, United States, apply to these terms, except where consumer protection laws of the place you live must apply instead."));
+});

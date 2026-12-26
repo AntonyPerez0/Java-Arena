@@ -3799,7 +3799,7 @@ await test('the run worker has no network, storage or worker APIs once a program
   await ctx.addInitScript(() => (Worker.prototype.terminate = () => {}));
   await page.goto(BASE + 'playground/');
   await lessonReady(page);
-  const NAMES = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'importScripts', 'caches', 'indexedDB', 'Worker', 'BroadcastChannel', 'navigator'];
+  const NAMES = ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource', 'WebTransport', 'importScripts', 'caches', 'indexedDB', 'Worker', 'BroadcastChannel', 'FontFace', 'fonts', 'navigator'];
   // Each run worker's APIs that are still there: a spare one (nothing ran in it yet) has them all.
   const left = async () => {
     const out = [];

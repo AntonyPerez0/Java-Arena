@@ -1,7 +1,8 @@
 // Takes the network, storage and worker APIs away from the run worker before a program runs in it
 // (src/engine/run.worker.ts). A second layer: the Java runner gives a program none of these, and the
 // page's Content-Security-Policy doesn't reach its workers, so a mistake in the engine would have
-// nothing here to call. Everything the runner needs is loaded before this.
+// nothing here to call. (import() is part of the language, so it can't be removed: only a response
+// header could stop it.) Everything the runner needs is loaded before this.
 
 /** The names removed from a worker's global scope. */
 export const SHUT_OFF = [
@@ -15,6 +16,9 @@ export const SHUT_OFF = [
   "EventSource",
   "RTCPeerConnection",
   "importScripts",
+  // A font can be loaded from any address.
+  "FontFace",
+  "fonts",
   // Storage of this site: the saved engine and pages.
   "caches",
   "indexedDB",

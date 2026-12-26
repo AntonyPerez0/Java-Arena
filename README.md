@@ -228,7 +228,7 @@ Found a mistake in a lesson, or a program that behaves differently than on a rea
 ## License and credits
 
 - **Site code**, and the Pro Track's projects in `pro-track/`: MIT. See [LICENSE](LICENSE) for what it covers.
-- **Lesson content** in `content/`: [CC BY-NC-SA 4.0](content/LICENSE), as it follows the CC BY-NC-SA 4.0 licensed MOOC. See [content/README.md](content/README.md).
+- **Lesson content** in `content/`: [CC BY-NC-SA 4.0](content/LICENSE), as it follows the CC BY-NC-SA 4.0 licensed MOOC. See [content/README.md](content/README.md). No ads, paid features, sponsorship or affiliate links: the lessons are licensed for non-commercial use only.
 - **Third-party components** keep their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and [engine/SOURCES.md](engine/SOURCES.md) for the source offer for the GPL parts.
 
 The course follows the order and topics of [Java Programming](https://java-programming.mooc.fi) by Arto Hellas, Matti Luukkainen and contributors (Agile Education Research group, University of Helsinki). The explanations, examples, exercises, hints and solutions are written for Java Arena. The engine stands on [OpenJDK](https://openjdk.org), [TeaVM](https://github.com/konsoletyper/teavm), [teavm-javac](https://github.com/konsoletyper/teavm-javac) and [Ristretto](https://github.com/theseus-rs/ristretto), and the site's design is adapted from [C/C++ Arena](https://cpparena.com).

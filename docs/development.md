@@ -45,6 +45,8 @@ Rebuilding the engine itself is only needed when changing it: see `engine/compil
 | `lighthouse` | Lighthouse scores against `lighthouserc.cjs` | pull requests, after `build` |
 | `deploy` | publishes exactly the `dist` the build job made | `main`, after all of the above |
 
+Every action is pinned to the commit of the release named beside it, the checkouts keep no token, and only the `deploy` job may publish. Dependabot (`.github/dependabot.yml`) opens a pull request each month with newer actions and npm packages; the same checks run on it.
+
 The check jobs run side by side, so a run takes about as long as the build job plus the longest check, the browser tests. From the step times of the last runs before the split (one job: 52 minutes on `main`, 67 on a pull request), that is about 34 minutes for a pull request and 29 on `main`: the build about 22 (the content build about 20 of them), then the browser tests about 11 with their setup, while each content shard takes about 9. In the repository's **Settings > Pages**, set **Source** to **GitHub Actions** once. The site is then at `https://<owner>.github.io/<repo>/`; set `CUSTOM_DOMAIN` in the workflow to use your own domain instead.
 
 ## Hosting your own copy

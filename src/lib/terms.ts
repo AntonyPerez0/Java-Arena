@@ -78,7 +78,7 @@ ${
 <p>Java Arena isn't aimed at children under 13. Apart from that optional name, it doesn't ask anyone for personal details.</p>
 ${
   email
-    ? `<p>If you email ${email}, the author receives your address and what you write. Cloudflare forwards the message to the author's inbox. What you send is used only to answer you and deal with your report, and you can ask for it to be deleted.</p>
+    ? `<p>If you email ${email}, the author receives your address and what you write. Cloudflare forwards the message to the author's inbox. What you send is used only to answer you and deal with your report. The legal basis is the author's legitimate interest in running the site safely and answering people. Emails are deleted within 12 months after the matter is closed, unless the law or an ongoing dispute requires keeping them longer. You can ask to see or delete your emails at any time. If you live in the EU, the EEA or the UK, you can also complain to your data protection authority.</p>
 <p>Questions about privacy: email ${email}.</p>`
     : `<p>Questions about privacy: use ${ext(report, "the same report link")}${reportOnGitHub ? " (what you write there is public)" : ""}.</p>`
 }

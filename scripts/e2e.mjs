@@ -3686,6 +3686,89 @@ await test('playground: run a program with input, share it, open the link elsewh
   await ctx.close();
 });
 
+/** Opens a program in the Playground as a share link does (the uncompressed form of src/lib/share.ts). */
+const sharedLink = (code, input = '') => `playground/#src=${Buffer.from(JSON.stringify({ c: code, i: input })).toString('base64url')}`;
+await test("a shared program's notice stays until its code is changed: its input and sample images leave the notice, the link and the visitor's own program alone", async () => {
+  const { ctx, page, errors } = await newPage();
+  const own = MAIN('        System.out.println("my own program");');
+  await ctx.addInitScript((code) => localStorage.getItem('java-arena-playground') || localStorage.setItem('java-arena-playground', JSON.stringify({ code, stdin: 'mine', samples: [], savedAt: 1 })), own);
+  const code = 'import java.util.Scanner;\n\n' + MAIN('        String word = new Scanner(System.in).nextLine();\n        System.out.println(word + word);');
+  await page.goto(BASE + sharedLink(code, 'na'));
+  const notice = page.locator('.banner-info');
+  await notice.waitFor();
+  const said = await notice.innerText();
+  expect(said.includes("You opened a shared program. Java Arena didn't write or check it, so read it before you run it, and don't type passwords or personal details into it."), said);
+  expect((await notice.locator('a', { hasText: 'Terms and privacy' }).getAttribute('href')) === `${BASE_PATH}terms/`, 'the notice links to the terms');
+  await lessonReady(page);
+  const untouched = async (when) => {
+    expect((await notice.count()) === 1, `${when}: the notice is gone`);
+    expect(new URL(page.url()).hash.startsWith('#src='), `${when}: the link's program left the address`);
+    const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('java-arena-playground')));
+    expect(kept.code.includes('my own program') && kept.stdin === 'mine' && kept.samples.length === 0, `${when}: the visitor's own program was replaced: ${JSON.stringify(kept)}`);
+  };
+  await page.fill('#pg-stdin', 'typed');
+  await untouched('after typing input');
+  const out = await check(page);
+  expect(out.includes('typedtyped'), out);
+  await untouched('after a run');
+  await page.getByRole('button', { name: 'Add a sample image' }).click();
+  await page.locator('.sample-pick').first().click();
+  await page.locator('.pg-sample').waitFor();
+  await untouched('after adding a sample image');
+  await axe(page, 'the Playground with a shared program');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await noOverflow(page, 'a shared program at 320 px');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Changing the code makes it the visitor's own: no notice, no link in the address, saved.
+  await page.click('.cm-content');
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('// changed');
+  await page.waitForFunction(() => !document.querySelector('.banner-info') && !location.hash);
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('java-arena-playground')));
+  expect(kept.code.includes('// changed') && kept.stdin === 'typed', `the edited program is saved: ${JSON.stringify(kept)}`);
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
+await test("a window a shared program draws is labelled as the shared program's, right above the drawing, until the visitor's own program runs", async () => {
+  const { ctx, page, errors } = await newPage();
+  await page.goto(BASE + sharedLink(FX_COUNTER));
+  await page.locator('.banner-info').waitFor();
+  await lessonReady(page);
+  await check(page);
+  const win = page.getByRole('group', { name: 'Window: Counter' });
+  await win.waitFor();
+  const panel = page.locator('.fx-panel');
+  const line = "Drawn by a program someone shared with you, not by Java Arena. Don't type passwords or personal details.";
+  expect(/the shared program's window/i.test(await panel.locator('#fx-panel-h').innerText()), await panel.locator('#fx-panel-h').innerText());
+  expect(!/your window|your program/i.test(await panel.innerText()), `the panel calls it the visitor's: ${await panel.innerText()}`);
+  const note = panel.locator('.fx-shared-note');
+  expect((await note.innerText()) === line, 'the line');
+  expect(await note.evaluate((e) => e.nextElementSibling.matches('.fx-frame') || !!e.nextElementSibling.querySelector('.fx-frame')), 'the line is directly above the frame');
+  // It stays as the window is used.
+  const n = await runCount(page);
+  await win.getByRole('button', { name: 'Add', exact: true }).click();
+  await nextRun(page, n);
+  await win.getByText('Clicks: 1').waitFor();
+  expect((await note.count()) === 1 && (await page.locator('.banner-info').count()) === 1, 'the line and the notice stay after a click');
+  await axe(page, 'a shared window');
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    await page.waitForFunction((t) => document.documentElement.dataset.theme === t, colorScheme);
+    await noOverflow(page, `a shared window at 320 px, ${colorScheme} theme`);
+    await axe(page, `a shared window at 320 px, ${colorScheme} theme`);
+  }
+  await shot(page, 'shared-window');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // After an edit the old drawing is still the shared program's; the next run's is the visitor's own.
+  await setCode(page, FX_COUNTER.replace('setTitle("Counter")', 'setTitle("Mine")'));
+  expect((await page.locator('.banner-info').count()) === 0 && (await note.count()) === 1, 'the notice goes with the edit, the old drawing keeps its line');
+  await check(page);
+  await page.getByRole('group', { name: 'Window: Mine' }).waitFor();
+  expect((await note.count()) === 0 && /your window/i.test(await panel.locator('#fx-panel-h').innerText()), 'the visitor\'s own window');
+  expect(errors.length === 0, errors.join('\n'));
+  await ctx.close();
+});
 await test('the run worker has no network, storage or worker APIs once a program has run in it: a plain, a JUnit and a JavaFX one', async () => {
   const { ctx, page, errors } = await newPage();
   // Run workers normally end with their run: kept here, so the test can look into them afterwards.

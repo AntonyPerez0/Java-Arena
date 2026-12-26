@@ -66,7 +66,7 @@ ${
 <p>These terms don't take away any rights that the licenses of the site's code or lessons give you: ${ext(`${repo}/blob/main/LICENSE`, "the code's license")} (MIT), ${ext(`${repo}/blob/main/content/LICENSE`, "the lessons' license")} (CC BY-NC-SA 4.0) and ${ext(`${repo}/blob/main/THIRD_PARTY_NOTICES.md`, "third-party notices")}.</p>
 
 <h2 id="privacy">Privacy</h2>
-<p>No account, no ads, no analytics: Java Arena doesn't collect anything about you. Your progress, your settings and the code you write are saved in this browser's storage only. The site's pages and the Java engine are kept in the browser's cache, so they work offline. Deleting this site's data in your browser's settings deletes all of it.</p>
+<p>No account, no ads, no analytics: the site doesn't collect anything about you. Your progress, your settings and the code you write are saved in this browser's storage only. The site's pages and the Java engine are kept in the browser's cache, so they work offline. Deleting this site's data in your browser's settings deletes all of it.</p>
 <p>The site is hosted on GitHub Pages and delivered through Cloudflare. As with any website, they receive your IP address and your browser's name and version when it loads a page, and use them to deliver and protect the site: see ${ext("https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement", "GitHub's")} and ${ext("https://www.cloudflare.com/privacypolicy/", "Cloudflare's")} privacy statements. Java Arena's own pages don't collect or store them.</p>
 ${
   reportOnGitHub

@@ -44,14 +44,14 @@ test("a shared program is reported by email with its link, which is left out whe
     return u.searchParams.get("body");
   };
   const link = "https://javaarena.com/playground/#code=ab_c-9";
-  const body = "What does this program do that it shouldn't?\n\nWhere did you find the link?\n\nThe link:\n";
-  assert.equal(read(reportProgramUrl(link)), `${body}${link}\n`);
+  const body = "What does this program do that it shouldn't?\r\n\r\nWhere did you find the link?\r\n\r\nThe link:\r\n";
+  assert.equal(read(reportProgramUrl(link)), body + link);
   assert.ok(reportProgramUrl(link).includes("%23code%3Dab_c-9"));
   const room = 1899 - reportProgramUrl(link).length;
   const longest = reportProgramUrl(link + "x".repeat(room));
   assert.equal(longest.length, 1899);
-  assert.ok(read(longest).endsWith("x\n"));
-  assert.equal(read(reportProgramUrl(link + "x".repeat(room + 1))), `${body}(please paste it here)\n`);
+  assert.ok(read(longest).endsWith("x"));
+  assert.equal(read(reportProgramUrl(link + "x".repeat(room + 1))), `${body}(please paste it here)`);
 });
 
 test("in a copy a shared program is reported at its REPORT_URL, never to the author; a public issue leaves the link out", () => {

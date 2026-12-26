@@ -56,7 +56,7 @@ export default function About() {
 
       <h2 id="privacy">Privacy</h2>
       <p>
-        No account, no ads, no analytics: Java Arena doesn't collect anything about you. Your progress and code are saved in this browser's storage only. The hosts that deliver the site receive your IP address, as with any website.{REPORT_ON_GITHUB && " A problem report you send opens on GitHub and is public."} The details, with what a transfer link and <Link to="/record/">your record</Link> hold, are in <Link to="/terms/">Terms and privacy</Link>.
+        No account, no ads, no analytics: the site doesn't collect anything about you. Your progress and code are saved in this browser's storage only. The hosts that deliver the site receive your IP address, as with any website.{REPORT_ON_GITHUB && " A problem report you send opens on GitHub and is public."} The details, with what a transfer link and <Link to="/record/">your record</Link> hold, are in <Link to="/terms/">Terms and privacy</Link>.
       </p>
 
       <h2 id="rules">Rules and disclaimer</h2>

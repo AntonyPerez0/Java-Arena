@@ -87,8 +87,9 @@ const MAX_MAILTO = 1900;
 export function reportProgramUrl(shareLink: string, report: string = REPORT_URL): string {
   const contact = contactFor(report);
   const target = contact ? `mailto:${contact}` : report;
-  const address = (link: string) => reportAddress(target, `Report a shared program on ${SITE_NAME}`, `What does this program do that it shouldn't?\n\nWhere did you find the link?\n\n${link}\n`);
+  const eol = isGitHubIssue(target) ? "\n" : "\r\n"; // an email's lines end with both (RFC 6068)
+  const address = (...link: string[]) => reportAddress(target, `Report a shared program on ${SITE_NAME}`, ["What does this program do that it shouldn't?", "", "Where did you find the link?", "", ...link].join(eol));
   if (isGitHubIssue(target)) return address("(This report is public: leave out the working link and personal details.)");
-  const full = address(`The link:\n${shareLink}`);
-  return full.length < MAX_MAILTO ? full : address("The link:\n(please paste it here)");
+  const full = address("The link:", shareLink);
+  return full.length < MAX_MAILTO ? full : address("The link:", "(please paste it here)");
 }

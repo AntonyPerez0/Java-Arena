@@ -3740,7 +3740,7 @@ await test("a shared program's notice stays until its code is changed: its input
   if (CONTACT) {
     const mail = new URL(report);
     expect(mail.protocol + mail.pathname === 'mailto:contact@javaarena.com' && mail.searchParams.get('subject') === 'Report a shared program on Java Arena', report);
-    expect(mail.searchParams.get('body').endsWith(`\n\nThe link:\n${page.url()}\n`) && !report.includes('Scanner'), report);
+    expect(mail.searchParams.get('body').endsWith(`\r\n\r\nThe link:\r\n${page.url()}`) && !report.includes('Scanner'), report);
   } else expect(report.startsWith(REPORT_TARGET) && !report.includes('contact@'), report);
   await lessonReady(page);
   const untouched = async (when) => {
@@ -3774,7 +3774,7 @@ await test("a shared program's notice stays until its code is changed: its input
   if (CONTACT) {
     await page.goto(BASE + sharedLink(MAIN('        // ' + 'long '.repeat(400))));
     const long = await notice.locator('a', { hasText: 'Report this program' }).getAttribute('href');
-    expect(long.length < 1900 && new URL(long).searchParams.get('body').endsWith('\n\nThe link:\n(please paste it here)\n'), long);
+    expect(long.length < 1900 && new URL(long).searchParams.get('body').endsWith('\r\n\r\nThe link:\r\n(please paste it here)'), long);
   }
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();

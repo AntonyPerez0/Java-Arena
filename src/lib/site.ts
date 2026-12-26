@@ -4,17 +4,28 @@ export const REPO_URL = `https://github.com/${REPO}`;
 
 // Set by vite.config.ts from REPORT_URL at build time; null when it isn't set (and undefined in the unit tests).
 declare const __REPORT_URL__: string | null | undefined;
+const OWN_REPORTS = `${REPO_URL}/issues/new`;
 /**
  * Where "Report a problem" goes. A copy hosted by someone else sets REPORT_URL when it builds (see
  * "Hosting your own copy" in docs/development.md); the default is this repository's issues.
  */
-export const REPORT_URL: string = (typeof __REPORT_URL__ === "string" && __REPORT_URL__) || `${REPO_URL}/issues/new`;
+export const REPORT_URL: string = (typeof __REPORT_URL__ === "string" && __REPORT_URL__) || OWN_REPORTS;
 /** Whether reports open a GitHub issue (the link's screen-reader text says so). */
 export const REPORT_ON_GITHUB = isGitHubIssue(REPORT_URL);
 
 export function isGitHubIssue(target: string): boolean {
   return /^https:\/\/github\.com\/[^/?#]+\/[^/?#]+\/issues\/new\/?$/.test(target);
 }
+
+/** The author's contact address: for abuse, copyright, privacy and other private matters. */
+export const CONTACT_EMAIL = "contact@javaarena.com";
+/**
+ * The address the site shows, or null in a copy that sends its reports elsewhere (REPORT_URL): its
+ * visitors write to whoever runs the copy, not to Java Arena's author.
+ */
+export const contactFor = (report: string): string | null => (report === OWN_REPORTS ? CONTACT_EMAIL : null);
+export const CONTACT = contactFor(REPORT_URL);
+
 export const SITE_NAME = "Java Arena";
 export const MOOC_URL = "https://java-programming.mooc.fi";
 export const MOOC_LICENSE_URL = "https://creativecommons.org/licenses/by-nc-sa/4.0/";
@@ -64,4 +75,20 @@ export function reportAddress(target: string, title: string, body: string): stri
   if (isGitHubIssue(target)) return `${target}?${new URLSearchParams({ title, body }).toString()}`;
   if (/^mailto:/i.test(target) && !target.includes("?")) return `${target}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
   return target;
+}
+
+/** The longest mailto: address made here: some browsers and mail programs cut or refuse longer ones. */
+const MAX_MAILTO = 1900;
+
+/**
+ * "Report this program" on a shared program's notice: an email to the contact address or, in a copy,
+ * a report at its REPORT_URL. `shareLink` is the program's address; a GitHub issue is public, so it's left out there.
+ */
+export function reportProgramUrl(shareLink: string, report: string = REPORT_URL): string {
+  const contact = contactFor(report);
+  const target = contact ? `mailto:${contact}` : report;
+  const address = (link: string) => reportAddress(target, `Report a shared program on ${SITE_NAME}`, `What does this program do that it shouldn't?\n\nWhere did you find the link?\n\n${link}\n`);
+  if (isGitHubIssue(target)) return address("(This report is public: leave out the working link and personal details.)");
+  const full = address(`The link:\n${shareLink}`);
+  return full.length < MAX_MAILTO ? full : address("The link:\n(please paste it here)");
 }

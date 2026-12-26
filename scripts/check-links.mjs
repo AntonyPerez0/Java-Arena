@@ -8,12 +8,15 @@
 //   a file or folder that is in the repository.
 //   External: links in the built pages, the lesson files, content/**/*.yaml and the Pro Track's
 //   README files go only to ALLOWED_HOSTS (never a link shortener).
+//   Email: Cloudflare, which delivers the site, rewrites the email addresses in its pages unless they
+//   are between <!--email_off--> and <!--/email_off-->: every mailto: link and the contact address must be.
 //
 // Usage: npm run build && node scripts/check-links.mjs   (BASE_PATH as for the build; the site's own
 // address is read from the home page's canonical link). Exits with 1 and lists every bad link.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { CONTACT_EMAIL } from '../src/lib/site.ts';
 
 /** Hosts that links may go to (a host's subdomains too). */
 export const ALLOWED_HOSTS = [
@@ -88,6 +91,11 @@ export function htmlLinks(html) {
     }
   }
   return out.filter((l) => l.href !== '');
+}
+
+/** The mailto: links and contact addresses of an HTML page that Cloudflare would rewrite: those outside a pair of email_off comments. */
+export function openEmails(html) {
+  return html.replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, '').match(new RegExp(`mailto:[^"'\\s>]*|${CONTACT_EMAIL.replace(/\./g, '\\.')}`, 'gi')) ?? [];
 }
 
 /** The ids on a page, for #fragments. */
@@ -213,7 +221,9 @@ export async function checkLinks({ root, dist, base }) {
     const file = relative(dist, full).split('\\').join('/');
     const from = base + file.replace(/(^|\/)index\.html$/, '$1');
     counts.pages++;
-    for (const { href } of htmlLinks(readFileSync(full, 'utf8'))) checkAny(file, href, from);
+    const html = readFileSync(full, 'utf8');
+    for (const { href } of htmlLinks(html)) checkAny(file, href, from);
+    for (const address of openEmails(html)) problems.push(`${file}: ${address} isn't between <!--email_off--> and <!--/email_off-->, so Cloudflare would rewrite it`);
   }
   // The sitemap and the manifest.
   const sitemap = readFileSync(join(dist, 'sitemap.xml'), 'utf8');

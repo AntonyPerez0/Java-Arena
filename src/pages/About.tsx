@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { course } from "../content";
-import { MOOC_LICENSE_URL, MOOC_URL, REPO_URL, REPORT_ON_GITHUB, REPORT_URL } from "../lib/site";
+import { CONTACT, MOOC_LICENSE_URL, MOOC_URL, REPO_URL, REPORT_ON_GITHUB, REPORT_URL } from "../lib/site";
 import { useTitle } from "../lib/title";
 
 const ext = <span className="visually-hidden"> (opens in a new tab)</span>;
@@ -89,6 +89,11 @@ export default function About() {
       <p>
         The source is on <A href={REPO_URL}>GitHub</A>. Found a mistake? Every challenge has a "Report a problem" link, or <A href={REPORT_URL}>{REPORT_ON_GITHUB ? "open an issue" : "send a report"}</A>. Settings for the theme, text size and the engine download are on the <Link to="/settings/">settings page</Link>.
       </p>
+      {CONTACT && (
+        <p>
+          Contact: <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+        </p>
+      )}
     </div>
   );
 }

@@ -15,7 +15,7 @@ import { windowFigureHtml } from "../src/components/window-drawing.ts";
 import { readOnlyBlockHtml } from "../src/components/code-blocks.ts";
 import { withoutClassDiagrams } from "./content/class-diagram.mjs";
 import { RECORD_NOTICE } from "../src/lib/record.ts";
-import { isGitHubIssue } from "../src/lib/site.ts";
+import { contactFor, isGitHubIssue } from "../src/lib/site.ts";
 import { TERMS_LEAD, TERMS_TITLE, termsHtml } from "../src/lib/terms.ts";
 import { PRO_GUIDE_HTML, PRO_HONEST, PRO_LEAD } from "../src/lib/pro-guide.ts";
 import { readProTrack } from "./pro-track/site.mjs";
@@ -33,6 +33,8 @@ const LICENSE = "https://creativecommons.org/licenses/by-nc-sa/4.0/";
 // The source (src/lib/site.ts, REPO_URL) and where reports go (REPORT_URL there).
 const REPO = "https://github.com/AntonyPerez0/Java-Arena";
 const REPORT = process.env.REPORT_URL || `${REPO}/issues/new`;
+// The author's email address; none in a copy with its own REPORT_URL.
+const CONTACT = contactFor(REPORT);
 const GEN = path.join(ROOT, "src/generated");
 const index = JSON.parse(fs.readFileSync(path.join(GEN, "course.json"), "utf8"));
 const content = { ...index, modules: index.modules.map((m) => JSON.parse(fs.readFileSync(path.join(GEN, "modules", `${m.id}.json`), "utf8"))) };
@@ -504,14 +506,14 @@ page("/record", {
 page("/about", {
   title: `About and credits | ${NAME}`,
   description: "What Java Arena is, the University of Helsinki course it follows, how the in-browser Java engine works, and licenses.",
-  body: `<h1>About and credits</h1><p>Java Arena is a free, non-commercial site for learning Java, with real compiling and running in the browser. The modules of Java Programming I and II follow the order and topics of <a href="${MOOC}">Java Programming</a>, a free course by the University of Helsinki licensed under <a href="${LICENSE}">CC BY-NC-SA 4.0</a>; the extra modules after them are Java Arena's own and not part of the MOOC. Java Arena is not affiliated with or endorsed by the University of Helsinki, MOOC.fi or Oracle.</p><p>The rules and what happens to your data: <a href="${link("/terms")}">Terms and privacy</a>.</p>`,
+  body: `<h1>About and credits</h1><p>Java Arena is a free, non-commercial site for learning Java, with real compiling and running in the browser. The modules of Java Programming I and II follow the order and topics of <a href="${MOOC}">Java Programming</a>, a free course by the University of Helsinki licensed under <a href="${LICENSE}">CC BY-NC-SA 4.0</a>; the extra modules after them are Java Arena's own and not part of the MOOC. Java Arena is not affiliated with or endorsed by the University of Helsinki, MOOC.fi or Oracle.</p><p>The rules and what happens to your data: <a href="${link("/terms")}">Terms and privacy</a>.</p>${CONTACT ? `<p>Contact: <a href="mailto:${CONTACT}">${CONTACT}</a></p>` : ""}`,
 });
 // The whole text, as the app shows it (src/pages/Terms.tsx).
 page("/terms", {
   title: `${TERMS_TITLE} | ${NAME}`,
   description: "The rules for using Java Arena, who is responsible for the programs people run and share, and what happens to your data: no account, no ads, no analytics.",
   layout: true,
-  body: `<div class="narrow about md"><div class="page-head"><h1>${TERMS_TITLE}</h1><p class="lead">${TERMS_LEAD}</p></div><div>${termsHtml({ base: BASE, report: REPORT, reportOnGitHub: isGitHubIssue(REPORT), repo: REPO })}</div></div>`,
+  body: `<div class="narrow about md"><div class="page-head"><h1>${TERMS_TITLE}</h1><p class="lead">${TERMS_LEAD}</p></div><div>${termsHtml({ base: BASE, report: REPORT, reportOnGitHub: isGitHubIssue(REPORT), contact: CONTACT, repo: REPO })}</div></div>`,
 });
 
 // ---------------------------------------------------------------- write
@@ -535,12 +537,18 @@ const ARENAS = [
 ];
 const arenaText = (name, sub) => `<span class="arena-text"><span class="arena-name">${name}</span><span class="arena-sub">${sub}</span></span>`;
 const ARENA_ROW = `<div class="arena-family"><h2>Arena sites</h2><p>Learn another language the same way, free.</p><ul class="arena-cards">${ARENAS.map(([id, name, language, url]) => `<li>${id === "java" ? `<div class="arena-item arena-here">${ARENA_MARKS[id]}${arenaText(name, "You're here")}</div>` : `<a class="arena-item" href="${url}">${ARENA_MARKS[id]}${arenaText(name, `Learn ${language} <span aria-hidden="true">·</span> ${new URL(url).host}`)}</a>`}</li>`).join("")}</ul></div>`;
-const FOOTER = `<footer class="footer"><div class="footer-inner"><div class="footer-grid"><div class="footer-brand">${BRAND}<p>Learn Java with the real compiler, running in your browser. Free and non-commercial.</p></div><div class="footer-col"><h2>Learn</h2><ul><li><a href="${link("/learn")}">All modules</a></li><li><a href="${link("/learn/printing")}">Start with module 1</a></li><li><a href="${link("/projects")}">Projects</a></li><li><a href="${link("/pro")}">Pro Track</a></li><li><a href="${link("/topics")}">Topics A to Z</a></li><li><a href="${link("/playground")}">Playground</a></li></ul></div><div class="footer-col"><h2>Practice</h2><ul><li><a href="${link("/deathmatch")}">Deathmatch</a></li><li><a href="${link("/daily")}">Daily challenge</a></li><li><a href="${link("/placement")}">Placement quiz</a></li></ul></div><div class="footer-col"><h2>Site</h2><ul><li><a href="${link("/settings")}">Settings</a></li><li><a href="${link("/about")}">About and credits</a></li><li><a href="${link("/terms")}">Terms and privacy</a></li><li><a href="${REPO}">Source on GitHub</a></li><li><a href="${esc(REPORT)}">Report a problem</a></li></ul></div></div>${ARENA_ROW}<div class="footer-bottom"><p>The course's lessons follow the order and topics of <a href="${MOOC}">Java Programming</a> by the University of Helsinki, licensed under <a href="${LICENSE}" rel="license">CC BY-NC-SA 4.0</a>; the extra modules after the course are Java Arena's own. Java Arena's lessons are shared under the same license; the site's code is MIT licensed. Java Arena is not affiliated with or endorsed by the University of Helsinki, MOOC.fi or Oracle. Java is a registered trademark of Oracle and/or its affiliates.</p><p>Your progress stays in this browser. No account, no ads, no tracking. Provided as is, without warranty: see <a href="${link("/terms")}">the terms</a>.</p></div></div></footer>`;
+const FOOTER = `<footer class="footer"><div class="footer-inner"><div class="footer-grid"><div class="footer-brand">${BRAND}<p>Learn Java with the real compiler, running in your browser. Free and non-commercial.</p></div><div class="footer-col"><h2>Learn</h2><ul><li><a href="${link("/learn")}">All modules</a></li><li><a href="${link("/learn/printing")}">Start with module 1</a></li><li><a href="${link("/projects")}">Projects</a></li><li><a href="${link("/pro")}">Pro Track</a></li><li><a href="${link("/topics")}">Topics A to Z</a></li><li><a href="${link("/playground")}">Playground</a></li></ul></div><div class="footer-col"><h2>Practice</h2><ul><li><a href="${link("/deathmatch")}">Deathmatch</a></li><li><a href="${link("/daily")}">Daily challenge</a></li><li><a href="${link("/placement")}">Placement quiz</a></li></ul></div><div class="footer-col"><h2>Site</h2><ul><li><a href="${link("/settings")}">Settings</a></li><li><a href="${link("/about")}">About and credits</a></li><li><a href="${link("/terms")}">Terms and privacy</a></li><li><a href="${REPO}">Source on GitHub</a></li><li><a href="${esc(REPORT)}">Report a problem</a></li>${CONTACT ? `<li><a href="mailto:${CONTACT}">Contact</a></li>` : ""}</ul></div></div>${ARENA_ROW}<div class="footer-bottom"><p>The course's lessons follow the order and topics of <a href="${MOOC}">Java Programming</a> by the University of Helsinki, licensed under <a href="${LICENSE}" rel="license">CC BY-NC-SA 4.0</a>; the extra modules after the course are Java Arena's own. Java Arena's lessons are shared under the same license; the site's code is MIT licensed. Java Arena is not affiliated with or endorsed by the University of Helsinki, MOOC.fi or Oracle. Java is a registered trademark of Oracle and/or its affiliates.</p><p>Your progress stays in this browser. No account, no ads, no tracking. Provided as is, without warranty: see <a href="${link("/terms")}">the terms</a>.</p></div></div></footer>`;
 // The fonts are needed for the first paint: fetch them right away instead of after the CSS.
 const FONTS = fs
   .readdirSync(path.join(DIST, "assets"))
   .filter((f) => f.endsWith(".woff2"))
   .map((f) => `<link rel="preload" href="${link("/assets/" + f)}" as="font" type="font/woff2" crossorigin>`);
+
+/**
+ * Cloudflare, which delivers the site, rewrites email addresses in its pages so that they only work
+ * with a script of its own, except between these comments (scripts/check-links.mjs checks that none is left out). The site's own address is always inside such a link.
+ */
+const keepEmails = (html) => html.replace(/<a href="mailto:[^>]*>.*?<\/a>/g, "<!--email_off-->$&<!--/email_off-->");
 
 function render(p) {
   const url = canonical(p.route);
@@ -569,7 +577,7 @@ function render(p) {
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(p.title)}</title>`)
     .replace(/<meta name="description" content="[^"]*" \/>/, `<meta name="description" content="${esc(p.description)}" />`)
     .replace("<!--head-->", head)
-    .replace("<!--app-->", `${HEADER}<main class="main${p.route === "/" ? " main-full" : ""}" id="main">${p.layout ? p.body : `<div class="prerendered${p.route === "/" ? " container" : " narrow"} md">${p.body}</div>`}</main>${FOOTER}`);
+    .replace("<!--app-->", keepEmails(`${HEADER}<main class="main${p.route === "/" ? " main-full" : ""}" id="main">${p.layout ? p.body : `<div class="prerendered${p.route === "/" ? " container" : " narrow"} md">${p.body}</div>`}</main>${FOOTER}`));
 }
 
 for (const p of pages) {

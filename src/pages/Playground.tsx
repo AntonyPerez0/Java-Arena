@@ -10,6 +10,7 @@ import { runOnly, type FreeRun } from "../grader/grade";
 import { WindowPanel, useWindowSession } from "../components/WindowView";
 import SampleImages, { sampleAssets, sampleFiles } from "../components/SampleImages";
 import { decodeShare, encodeShare } from "../lib/share";
+import { CONTACT, reportProgramUrl } from "../lib/site";
 import { useTitle } from "../lib/title";
 import { PLAYGROUND_KEY as KEY } from "../state/store";
 import { readStored, writeStored } from "../lib/storage";
@@ -47,6 +48,8 @@ function save(s: Saved) {
   writeStored(KEY, JSON.stringify({ ...s, savedAt: Date.now() }));
 }
 
+const playgroundUrl = () => new URL(location.pathname, location.origin).href;
+
 function announce(r: FreeRun): string {
   if (r.status === "compile-error") return "It didn't compile. The errors are listed below.";
   if (r.status === "internal-error") return r.assetError ?? "The Java engine couldn't run this. Try again.";
@@ -55,6 +58,17 @@ function announce(r: FreeRun): string {
   // It ended normally but printed an error (an event handler's exception, or on System.err).
   if (r.run && r.run.exitCode === 0 && !r.run.timedOut && !r.run.truncated) return `The program finished but printed an error. The output${files} and an explanation are below.`;
   return `The program stopped with a problem. The output${files} and an explanation are below.`;
+}
+
+function ReportProgram({ link }: { link: string }) {
+  const text = "Report this program";
+  if (CONTACT) return <a href={reportProgramUrl(link)}>{text}</a>;
+  return (
+    <a href={reportProgramUrl(link)} target="_blank" rel="noopener noreferrer">
+      {text}
+      <span className="visually-hidden"> (opens in a new tab)</span>
+    </a>
+  );
 }
 
 /** Write and run any Java program, with your own input; share it as a link. */
@@ -67,6 +81,8 @@ export default function Playground() {
   const [shared, setShared] = useState(false);
   // The code that came with the link: a window it drew is still the shared program's after an edit, until the next run.
   const [sharedCode, setSharedCode] = useState<string | null>(null);
+  // That link's address, for "Report this program" (shown only with the notice).
+  const [sharedLink, setSharedLink] = useState("");
   const [shareError, setShareError] = useState("");
   const [result, setResult] = useState<FreeRun | null>(null);
   const [busy, setBusy] = useState(false);
@@ -126,6 +142,8 @@ export default function Playground() {
           setStdin(p.stdin);
           setSamples(knownSamples(p.samples));
           setShared(true);
+          // Only what decodeShare read: base64url text after the page's own address.
+          setSharedLink(playgroundUrl() + h);
           setSharedCode(p.code);
           setResult(null);
           resetWindow();
@@ -231,7 +249,7 @@ export default function Playground() {
       tell("This program and its input are too big for a link.");
       return;
     }
-    const url = new URL(location.pathname, location.origin).href + "#" + part;
+    const url = playgroundUrl() + "#" + part;
     setLink(url);
     if (navigator.share && matchMedia("(pointer: coarse)").matches) {
       try {
@@ -267,7 +285,7 @@ export default function Playground() {
       {shared && (
         <div className="banner banner-info">
           <p>
-            <strong>You opened a shared program.</strong> Java Arena didn't write or check it, so read it before you run it, and don't type passwords or personal details into it. See <Link to="/terms/">Terms and privacy</Link>. Your own playground program is still saved; changing this one's code replaces it.
+            <strong>You opened a shared program.</strong> Java Arena didn't write or check it, so read it before you run it, and don't type passwords or personal details into it. See <Link to="/terms/">Terms and privacy</Link>. Does it break the rules? <ReportProgram link={sharedLink} />. Your own playground program is still saved; changing this one's code replaces it.
           </p>
           <button
             type="button"

@@ -23,6 +23,7 @@ import { serve } from './serve.mjs';
 import { indentProblems } from '../src/grader/style.js';
 import { folderOf, joinFiles, splitFiles } from '../src/grader/files.js';
 import { describeEvents, parseEventLine } from '../src/grader/window.ts';
+import { contactFor } from '../src/lib/site.ts';
 import { readZip, zipProject } from './pro-track/project.mjs';
 import { readProTrack } from './pro-track/site.mjs';
 
@@ -38,6 +39,10 @@ const { server, url: BASE } = await serve({ onRequest: (p) => requests.push(p) }
 const BASE_PATH = process.env.BASE_PATH ?? '/';
 const browser = await launchChromium();
 const ENGINE_TIMEOUT = 180_000;
+
+// REPORT_URL as for the build (src/lib/site.ts): by default this repository's issues, and the author's contact address is shown.
+const REPORT_TARGET = process.env.REPORT_URL || 'https://github.com/AntonyPerez0/Java-Arena/issues/new';
+const CONTACT = contactFor(REPORT_TARGET);
 
 let failures = 0;
 const ONLY = process.env.E2E_ONLY ? new RegExp(process.env.E2E_ONLY, 'i') : null;
@@ -191,6 +196,7 @@ await test('every page is pre-rendered with its own title, description, canonica
     expect(html.includes('<link rel="canonical" href="https://'), `${path}: canonical`);
     expect(html.includes('CC BY-NC-SA 4.0') && html.includes('not affiliated'), `${path}: credit and non-affiliation line`);
     expect(html.includes(`<a href="${BASE_PATH}terms/">Terms and privacy</a>`), `${path}: the footer links to the terms`);
+    expect(html.includes('<!--email_off--><a href="mailto:contact@javaarena.com">Contact</a><!--/email_off-->') === !!CONTACT, `${path}: the footer's Contact link, kept as it is by Cloudflare (none in a copy)`);
   }
   const lesson = await (await fetch(BASE + 'learn/printing/first-program/')).text();
   expect(lesson.includes('Getting started with programming') && lesson.includes('https://java-programming.mooc.fi/part-1/2-printing'), 'lesson page credits its MOOC sections');
@@ -239,7 +245,7 @@ await test('link previews, descriptions and structured data', async () => {
   const projectId = course.projects?.[0]?.id;
   for (const p of ['learn/printing/', ...(projectId ? [`projects/${projectId}/`] : []), ...(proId ? [`pro/${proId}/`] : [])]) expect(types(await head(p)).includes('BreadcrumbList'), `${p}: BreadcrumbList`);
 });
-await test('terms and privacy: the app shows the pre-rendered text, #rules and #privacy open at their sections, and About has the short version with a link', async () => {
+await test('terms and privacy: the app shows the pre-rendered text, #rules, #report and #privacy open at their sections, and About has the short version with a link; the contact address is on both and in the footer', async () => {
   const still = await newPage({ javaScriptEnabled: false });
   await still.page.goto(BASE + 'terms/');
   const written = await still.page.locator('#main').innerText();
@@ -252,7 +258,14 @@ await test('terms and privacy: the app shows the pre-rendered text, #rules and #
   await page.locator('footer .footer-col a', { hasText: 'Terms and privacy' }).click();
   await page.locator('#main h1', { hasText: 'Terms and privacy' }).waitFor();
   expect((await page.locator('#main').innerText()) === written, 'the same text as the pre-rendered page');
-  for (const id of ['rules', 'privacy']) {
+  // The contact address: on the terms page, on About and in the footer; in a copy, none of them.
+  const contact = CONTACT ? 1 : 0;
+  expect((await page.locator('#report ~ p a[href="mailto:contact@javaarena.com"]').count()) === 3 * contact, 'the address on the terms page');
+  expect((await page.locator('footer a[href="mailto:contact@javaarena.com"]', { hasText: 'Contact' }).count()) === contact, 'Contact in the footer');
+  await page.locator('footer .footer-col a', { hasText: 'About and credits' }).click();
+  await page.locator('#main h1', { hasText: 'About and credits' }).waitFor();
+  expect((await page.locator('#main a[href="mailto:contact@javaarena.com"]').count()) === contact, 'the address on About');
+  for (const id of ['rules', 'report', 'privacy']) {
     await page.goto(BASE + 'settings/');
     await page.goto(`${BASE}terms/#${id}`);
     await page.waitForFunction((x) => Math.abs(document.getElementById(x)?.getBoundingClientRect().top ?? 9999) < 200, id, { timeout: 5000 });
@@ -662,8 +675,7 @@ const lessonSession = await newPage();
     await axe(page, 'lesson with a crash');
   });
   await test('"Report a problem" opens a GitHub issue with the code filled in', async () => {
-    // REPORT_URL as for the build (src/lib/site.ts); by default this repository's issues.
-    const target = process.env.REPORT_URL || 'https://github.com/AntonyPerez0/Java-Arena/issues/new';
+    const target = REPORT_TARGET;
     const link = page.locator('.report-link');
     await link.focus();
     const href = await link.getAttribute('href');
@@ -3723,6 +3735,13 @@ await test("a shared program's notice stays until its code is changed: its input
   const said = await notice.innerText();
   expect(said.includes("You opened a shared program. Java Arena didn't write or check it, so read it before you run it, and don't type passwords or personal details into it."), said);
   expect((await notice.locator('a', { hasText: 'Terms and privacy' }).getAttribute('href')) === `${BASE_PATH}terms/`, 'the notice links to the terms');
+  // The report is an email with the link; in a copy it goes to its REPORT_URL.
+  const report = await notice.locator('a', { hasText: 'Report this program' }).getAttribute('href');
+  if (CONTACT) {
+    const mail = new URL(report);
+    expect(mail.protocol + mail.pathname === 'mailto:contact@javaarena.com' && mail.searchParams.get('subject') === 'Report a shared program on Java Arena', report);
+    expect(mail.searchParams.get('body').endsWith(`\n\nThe link:\n${page.url()}\n`) && !report.includes('Scanner'), report);
+  } else expect(report.startsWith(REPORT_TARGET) && !report.includes('contact@'), report);
   await lessonReady(page);
   const untouched = async (when) => {
     expect((await notice.count()) === 1, `${when}: the notice is gone`);
@@ -3750,6 +3769,13 @@ await test("a shared program's notice stays until its code is changed: its input
   await page.waitForFunction(() => !document.querySelector('.banner-info') && !location.hash);
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('java-arena-playground')));
   expect(kept.code.includes('// changed') && kept.stdin === 'typed', `the edited program is saved: ${JSON.stringify(kept)}`);
+  expect((await page.locator('a', { hasText: 'Report this program' }).count()) === 0, 'an edited program is the visitor\'s own: nothing to report');
+  // A link too long for an email's address: the email asks for it instead.
+  if (CONTACT) {
+    await page.goto(BASE + sharedLink(MAIN('        // ' + 'long '.repeat(400))));
+    const long = await notice.locator('a', { hasText: 'Report this program' }).getAttribute('href');
+    expect(long.length < 1900 && new URL(long).searchParams.get('body').endsWith('\n\nThe link:\n(please paste it here)\n'), long);
+  }
   expect(errors.length === 0, errors.join('\n'));
   await ctx.close();
 });

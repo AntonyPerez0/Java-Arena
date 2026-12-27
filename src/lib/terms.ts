@@ -1,10 +1,11 @@
 // The "Terms and privacy" page's text (/terms/): the same in the app (src/pages/Terms.tsx) and in the
 // pre-rendered page (scripts/prerender.mjs), so the two never differ. The About page has a short
-// version with a link here. Change TERMS_UPDATED whenever the text changes.
+// version with a link here. Change TERMS_UPDATED whenever the text changes; for a change that
+// matters to people, also raise TERMS_VERSION (./agreement.ts), which asks everyone to accept them again.
 
 export const TERMS_TITLE = "Terms and privacy";
 export const TERMS_LEAD = "The rules for using Java Arena, and what happens to your data.";
-export const TERMS_UPDATED = "26 December 2026";
+export const TERMS_UPDATED = "27 December 2026";
 
 export type TermsLinks = {
   /** The site's base path (import.meta.env.BASE_URL, BASE_PATH). */
@@ -27,7 +28,7 @@ export function termsHtml({ base, report, reportOnGitHub, contact, repo }: Terms
   const cantDelete = "Java Arena can't delete a shared program, because it lives inside its link, so please also report it wherever the link was posted.";
   const security = ext(`${repo}/security/advisories/new`, "privately on GitHub");
   return `<p>Last updated: ${TERMS_UPDATED}.</p>
-<p>Java Arena is a free learning site run by one person, Antony Perez. By using it you agree to these terms. If you don't agree with them, please don't use the site.</p>
+<p>Java Arena is a free learning site run by one person, Antony Perez. By using it you agree to these terms. Before your first run of code here, the site also asks you to accept them. If you don't agree with them, please don't use the site.</p>
 
 <h2 id="rules">Use it lawfully</h2>
 <p>Java Arena is for learning to program. Don't use it, or links to it, to:</p>
@@ -66,7 +67,7 @@ ${
 <p>These terms don't take away any rights that the licenses of the site's code or lessons give you: ${ext(`${repo}/blob/main/LICENSE`, "the code's license")} (MIT), ${ext(`${repo}/blob/main/content/LICENSE`, "the lessons' license")} (CC BY-NC-SA 4.0) and ${ext(`${repo}/blob/main/THIRD_PARTY_NOTICES.md`, "third-party notices")}.</p>
 
 <h2 id="privacy">Privacy</h2>
-<p>No account, no ads, no analytics: the site doesn't collect anything about you. Your progress, your settings and the code you write are saved in this browser's storage only. The site's pages and the Java engine are kept in the browser's cache, so they work offline. Deleting this site's data in your browser's settings deletes all of it.</p>
+<p>No account, no ads, no analytics: the site doesn't collect anything about you. Your progress, your settings, the code you write, and whether you accepted the terms, and when, are saved in this browser's storage only. The site's pages and the Java engine are kept in the browser's cache, so they work offline. Deleting this site's data in your browser's settings deletes all of it.</p>
 <p>The site is hosted on GitHub Pages and delivered through Cloudflare. As with any website, they receive your IP address and your browser's name and version when it loads a page, and use them to deliver and protect the site: see ${ext("https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement", "GitHub's")} and ${ext("https://www.cloudflare.com/privacypolicy/", "Cloudflare's")} privacy statements. Java Arena's own pages don't collect or store them.</p>
 ${
   reportOnGitHub

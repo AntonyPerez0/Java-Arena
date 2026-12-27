@@ -13,6 +13,7 @@
 // are dealt out in order, each to exactly one shard (scripts/content/shard.mjs). Both can be set.
 // A program whose runs with frames (a game) take more than 3 seconds each is listed as SLOW at the end, without failing.
 import { readFileSync, existsSync } from "node:fs";
+import { seedAgreement } from "./agreed.mjs";
 import { launchChromium } from "./browser.mjs";
 import { serve } from "./serve.mjs";
 import { normalizeOutput } from "../src/grader/assemble.js";
@@ -37,6 +38,7 @@ const ofShard = shard ? ` (shard ${shard.index} of ${shard.count}, out of ${all.
 const { server, url } = await serve();
 const browser = await launchChromium();
 const page = await browser.newPage();
+await seedAgreement(page);
 page.on("console", (m) => m.type() === "error" && console.error("[page]", m.text()));
 await page.goto(url + "harness/?nosw");
 await page.evaluate(() => window.javaArena.engineReady());

@@ -14,9 +14,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "esbuild";
 import { parse } from "yaml";
+import { AGREED } from "./agreed.mjs";
 import { normalizeOutput } from "../src/grader/assemble.js";
 import { spacingNote } from "../src/grader/spacing.ts";
 import { REFERENCE_JVM_FLAGS, referenceJavaHome } from "./fidelity/suite.mjs";
+
+// A browser whose visitor accepted the terms: grade() runs nothing without that (src/lib/may-run.ts).
+Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k) => (k === AGREED[0] ? AGREED[1] : null) } });
 
 /** What the stand-in engine gives each run: set by a test before it calls grade(). */
 globalThis.__gradeNotesRun = null;

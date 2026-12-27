@@ -17,6 +17,7 @@ import { Fragment, createElement, useCallback, useEffect, useId, useLayoutEffect
 import { RotateCcw } from "lucide-react";
 import { rerun, timeLimitFor, type CompiledProgram, type FreeRun } from "../grader/grade";
 import { NOT_SHOWN_NOTE, keyName, mouseNotices, neverShown, quoteText, windowOutline, type DrawCall, type OutlineLine, type WindowCheck, type WindowState } from "../grader/window";
+import { askToRun, hasAgreed, ignoreDeclined, isAsking } from "../lib/may-run";
 import WindowBoundary from "./WindowBoundary";
 import { TITLE_BUTTONS_SVG, WIDE_NOTE, drawWindows, drawingLabel, outlineLines, sliderValueText, type Drawn, type DrawnControl, type DrawnWindow } from "./window-drawing";
 import { paintCalls } from "./window-canvas";
@@ -43,6 +44,8 @@ type Live = {
   /** The id of the keyboard help of canvases and image views, and whether one of them has the focus from the keyboard (the help then shows). */
   keysHelp: string;
   onSurfaceFocus: (focused: boolean) => void;
+  /** Counts the runs that weren't started after all (see Replayed): a slider and a canvas go back to what the window shows. */
+  undone: number;
 };
 
 // ------------------------------------------------------------------ canvases
@@ -112,7 +115,7 @@ function LivePointer({ d, live }: { d: Drawn; live: Live }) {
   useEffect(() => {
     clearPreview();
     setHeld(null);
-  }, [c]);
+  }, [c, live.undone]);
   useLayoutEffect(() => {
     const el = preview.current;
     if (!el) return;
@@ -318,7 +321,7 @@ function LiveSlider({ d, live }: { d: Drawn; live: Live }) {
   const liveRef = useRef(live);
   liveRef.current = live;
   // A new window: the slider shows its value there.
-  useEffect(() => setDraft(null), [c]);
+  useEffect(() => setDraft(null), [c, live.undone]);
   useEffect(() => () => clearTimeout(keyTimer.current), []);
   // The input's change event: the pointer let it go (the arrow keys are handled below).
   useEffect(() => {
@@ -608,6 +611,13 @@ export type WindowFailure = false | "compile" | "engine" | "time" | "none";
 export type WindowSession = { code: string; program: CompiledProgram | null; events: string[]; window: WindowState | null; failed: WindowFailure; ms?: number };
 
 /**
+ * What came of running the program again: "ran"; "busy", when another run was going on; or
+ * "declined", when the terms weren't accepted (src/lib/may-run.ts; only when the saved answer is
+ * gone since the first run, or the terms changed). The last two sent nothing.
+ */
+type Replayed = "ran" | "busy" | "declined";
+
+/**
  * The window panel's state for a page that runs programs freely. `lock` is the page's own "a run
  * is going on" flag (Run and the window's clicks never overlap); `show` gets every run's result, so
  * the page shows the latest run's output. `stamp` and `isCurrent` tell the page whether reset() ran
@@ -638,26 +648,31 @@ export function useWindowSession(lock: MutableRefObject<boolean>, show: (r: Free
   const stamp = useCallback(() => generation.current, []);
   const isCurrent = useCallback((g: number) => g === generation.current, []);
 
-  /** Runs the program again from the start with these events. */
+  /** Runs the program again from the start with these events; `onStart` is called just before it does. */
   const replay = useCallback(
-    async (events: string[]) => {
+    async (events: string[], onStart: () => void): Promise<Replayed> => {
       const s = current.current;
-      if (!s?.program || lock.current) return false;
+      if (!s?.program || lock.current) return "busy";
       lock.current = true;
-      setReplaying(true);
       const g = generation.current;
       try {
+        if (!hasAgreed() && !(await askToRun())) return "declined";
+        onStart();
+        setReplaying(true);
         const r = await rerun(s.program, events);
         // The page went on to another program meanwhile (Example, a share link): this result is old.
         if (g === generation.current) {
           took(s.code, r);
           show(r);
         }
+        return "ran";
+      } catch (e) {
+        ignoreDeclined(e);
+        return "declined";
       } finally {
         lock.current = false;
         setReplaying(false);
       }
-      return true;
     },
     [lock, show, took],
   );
@@ -887,7 +902,7 @@ export function WindowPanel(props: PanelProps) {
 }
 
 /** `shared`: the program came from a share link, so the panel says whose window it is (it can look like any site's sign-in). */
-type PanelProps = { session: WindowSession; replaying: boolean; replay: (events: string[]) => Promise<boolean>; codeChanged: boolean; shared?: boolean };
+type PanelProps = { session: WindowSession; replaying: boolean; replay: (events: string[], onStart: () => void) => Promise<Replayed>; codeChanged: boolean; shared?: boolean };
 
 function Panel({ session, replaying, replay, codeChanged, shared = false }: PanelProps) {
   const drawn = useMemo(() => drawWindows(session.window), [session.window]);
@@ -923,6 +938,7 @@ function Panel({ session, replaying, replay, codeChanged, shared = false }: Pane
   const pressed = useRef(0);
   const [message, setMessage] = useState("");
   const [said, setSaid] = useState("");
+  const [undone, setUndone] = useState(0);
   const latest = useRef({ session, controls, replaying, usable });
   latest.current = { session, controls, replaying, usable };
 
@@ -964,19 +980,29 @@ function Panel({ session, replaying, replay, codeChanged, shared = false }: Pane
   const send = (extra: string[] = []) => {
     clearTimeout(timer.current);
     const { session: s, replaying: busy, usable: ok } = latest.current;
-    if (!ok || busy) return false;
+    // The dialog before a run took the focus from a field: leaving the field asks for no second run.
+    if (!ok || busy || isAsking()) return false;
     const typed = typedEvents();
     if (!typed.length && !extra.length) return false;
-    markBase();
-    setMessage("");
-    setSaid("Running your program again with everything you did in the window.");
-    void replay([...s.events, ...typed, ...extra]).then((started) => {
-      // The page's own Run was going on: nothing was sent, so the typing is still to send.
-      if (started) return;
+    const started = () => {
+      markBase();
+      setMessage("");
+      setSaid("Running your program again with everything you did in the window.");
+    };
+    void replay([...s.events, ...typed, ...extra], started).then((what) => {
+      if (what === "ran") return;
+      // Nothing was sent, so the typing is still to send.
       base.current = {};
+      if (what === "declined") return forgetRun();
+      // The page's own Run was going on.
       tell(`Your program was already running. Wait for it to finish, then click or type again.${extra.length ? " Your last click or Enter wasn't sent." : ""}`);
     });
     return true;
+  };
+  /** A run that wasn't started after all: a click or stroke is forgotten, and nothing is said. */
+  const forgetRun = () => {
+    setSaid("");
+    setUndone((n) => n + 1);
   };
   const sendLater = () => {
     clearTimeout(timer.current);
@@ -1093,6 +1119,7 @@ function Panel({ session, replaying, replay, codeChanged, shared = false }: Pane
   const live: Live = {
     keysHelp,
     onSurfaceFocus: setSurfaceFocused,
+    undone,
     onSlide: (c, value) => {
       const s = c.slider;
       if (!s || !latest.current.usable || c.disabled) return false;
@@ -1162,12 +1189,13 @@ function Panel({ session, replaying, replay, codeChanged, shared = false }: Pane
   const startOver = () => {
     if (replaying || !session.events.length) return;
     clearTimeout(timer.current);
-    queue.current = [];
-    setDraftsNow({});
-    markBase();
-    setMessage("");
-    setSaid("Starting over: running your program as if nothing was done in the window.");
-    void replay([]);
+    void replay([], () => {
+      queue.current = [];
+      setDraftsNow({});
+      markBase();
+      setMessage("");
+      setSaid("Starting over: running your program as if nothing was done in the window.");
+    }).then((what) => what === "declined" && forgetRun());
   };
 
   // A game: the animation of the frames the latest run ran, playing by itself only the frames that

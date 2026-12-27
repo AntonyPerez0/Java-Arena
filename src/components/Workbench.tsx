@@ -14,6 +14,7 @@ import HintsPanel from "./HintsPanel";
 import { DownloadCard, EngineErrorCard, UnsupportedCard, engineIntent, useEngineAutoload, useEngineStatus } from "./Engine";
 import { WindowPanel, useWindowSession } from "./WindowView";
 import { engineSupported } from "../engine/client";
+import { askToRun, hasAgreed, ignoreDeclined } from "../lib/may-run";
 import { readStored, writeStored } from "../lib/storage";
 
 type Props = {
@@ -109,10 +110,11 @@ export default function Workbench({ ex, progress, onChange, onPass, report, task
       return;
     }
     busyRef.current = true;
-    setBusy("check");
-    // The window's clicks and typing are kept: the next Run of the same code starts with them.
-    setFreeRun(null);
     try {
+      if (!hasAgreed() && !(await askToRun())) return;
+      setBusy("check");
+      // The window's clicks and typing are kept: the next Run of the same code starts with them.
+      setFreeRun(null);
       const r = await grade(ex, source);
       setResult(r);
       setChecks((n) => n + 1);
@@ -122,6 +124,8 @@ export default function Workbench({ ex, progress, onChange, onPass, report, task
         boxRef.current?.querySelector(".results")?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }),
       );
       if (r.status === "pass") onPass({ hintsUsed, sawSolution, code: source });
+    } catch (e) {
+      ignoreDeclined(e);
     } finally {
       busyRef.current = false;
       setBusy(null);
@@ -131,13 +135,18 @@ export default function Workbench({ ex, progress, onChange, onPass, report, task
   const runFree = async () => {
     if (busyRef.current) return wait("run");
     busyRef.current = true;
-    setBusy("run");
     try {
+      if (!hasAgreed() && !(await askToRun())) return;
+      setBusy("run");
+      // "Run my tests" shows its output where "Run with my input" does.
+      if (testsOnly) setShowConsole(true);
       // A JavaFX program keeps its clicks and typing while its code stays the same.
       const r = await runOnly(source, stdin, inputFiles, { events: eventsFor(source) });
       took(source, r);
       setFreeRun(r);
       setChecks((n) => n + 1);
+    } catch (e) {
+      ignoreDeclined(e);
     } finally {
       busyRef.current = false;
       setBusy(null);
@@ -277,10 +286,7 @@ export default function Workbench({ ex, progress, onChange, onPass, report, task
             <button
               type="button"
               className="btn"
-              onClick={() => {
-                setShowConsole(true);
-                runFree();
-              }}
+              onClick={runFree}
               aria-busy={busy === "run" || queued === "run" || undefined}
               disabled={unsupported}
             >

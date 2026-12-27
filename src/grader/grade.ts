@@ -3,6 +3,7 @@
 import { compile, runClasses, DEFAULT_TIME_LIMIT_MS, type ClassFile, type Diagnostic, type RunResult, type SourceFile } from "../engine/client";
 import { explainCrash, explainDiagnostic } from "../engine/friendly";
 import type { Exercise } from "../content/types";
+import { requireAgreement } from "../lib/may-run";
 import { CHECK_CLASS, CHECK_FILE, checkRules, checkSource, normalizeOutput } from "./assemble.js";
 import { AssetLoadError, programFiles, type GivenFile } from "./assets";
 import { explainCalls, withoutCheckFrames } from "./calls";
@@ -239,7 +240,9 @@ async function filesOfRuns(list: (Record<string, GivenFile> | undefined)[]): Pro
 /** The time limit of a run with these libraries on its class path. */
 export const timeLimitFor = (libraries: string[]) => (libraries.includes(JUNIT_LIBRARY) ? JUNIT_TIME_LIMIT_MS : libraries.length ? JAVAFX_TIME_LIMIT_MS : DEFAULT_TIME_LIMIT_MS);
 
+/** Checks a program against its challenge. Throws RunDeclined, before anything is compiled, when the terms aren't accepted (src/lib/may-run.ts); runOnly does too, and rerun before it runs. */
 export async function grade(ex: Exercise, code: string): Promise<GradeResult> {
+  await requireAgreement();
   const own = splitFiles(code) as { path: string; text: string }[];
   const ruleProblems = checkRules(code, ex.require, ex.forbid) as string[];
   const style = indentProblems(own);
@@ -394,6 +397,7 @@ export type WrittenFile = { name: string; text?: string; bytes?: Uint8Array };
  * each) in .arena/events.txt, and main gets `args`.
  */
 export async function runOnly(code: string, stdin: string, givenFiles?: Record<string, GivenFile>, options: { events?: string[]; args?: string[] } = {}): Promise<FreeRun> {
+  await requireAgreement();
   const own = splitFiles(code) as { path: string; text: string }[];
   const libraries = librariesFor(own);
   const noMain = !/\bstatic\s+void\s+main\s*\(/.test(code);

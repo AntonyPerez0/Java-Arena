@@ -17,6 +17,7 @@ import {
 } from "../engine/client";
 import { explainCrash, explainDiagnostic } from "../engine/friendly";
 import { registerServiceWorker } from "./sw-register";
+import { askToRun, hasAgreed, RunDeclined } from "../lib/may-run";
 import { MOBILE_DATA_KEY, readStored, writeStored } from "../lib/storage";
 
 registerServiceWorker();
@@ -254,6 +255,10 @@ let running = false;
 $("run").onclick = async () => {
   if (running || waitingForConsent($("result"))) return;
   running = true;
+  if (!hasAgreed() && !(await askToRun())) {
+    running = false;
+    return;
+  }
   const button = $("run");
   button.setAttribute("aria-busy", "true");
   $("run-note").textContent = getEngineStatus().state === "ready" ? "Running..." : "Waiting for the engine...";
@@ -262,7 +267,7 @@ $("run").onclick = async () => {
     const r = await compileAndRun([{ path: "Main.java", text: code.value }], [{ stdin: stdin.value }]);
     $("result").innerHTML = renderResult(r, performance.now() - t);
   } catch (err) {
-    $("result").innerHTML = `<div class="card"><p class="bad">${esc(String((err as Error)?.message ?? err))}</p></div>`;
+    if (!(err instanceof RunDeclined)) $("result").innerHTML = `<div class="card"><p class="bad">${esc(String((err as Error)?.message ?? err))}</p></div>`;
   } finally {
     running = false;
     button.removeAttribute("aria-busy");
@@ -330,6 +335,10 @@ $("bench").onclick = async () => {
   const out = $("bench-out");
   if (benchmarking || running || waitingForConsent(out)) return;
   benchmarking = true;
+  if (!hasAgreed() && !(await askToRun())) {
+    benchmarking = false;
+    return;
+  }
   button.setAttribute("aria-busy", "true");
   ($("copy") as HTMLButtonElement).hidden = true;
   const rows: [string, string][] = [];
@@ -403,7 +412,8 @@ $("bench").onclick = async () => {
     show("Done. Tap Copy results and send them to the site's author.");
     ($("copy") as HTMLButtonElement).hidden = false;
   } catch (err) {
-    show(`The benchmark stopped: ${String((err as Error)?.message ?? err)}`);
+    if (err instanceof RunDeclined) out.innerHTML = "";
+    else show(`The benchmark stopped: ${String((err as Error)?.message ?? err)}`);
   } finally {
     benchmarking = false;
     button.removeAttribute("aria-busy");

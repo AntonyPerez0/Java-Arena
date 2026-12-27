@@ -9,6 +9,7 @@ import { engineSupported } from "../engine/client";
 import { runOnly, type FreeRun } from "../grader/grade";
 import { WindowPanel, useWindowSession } from "../components/WindowView";
 import SampleImages, { sampleAssets, sampleFiles } from "../components/SampleImages";
+import { askToRun, hasAgreed, ignoreDeclined } from "../lib/may-run";
 import { decodeShare, encodeShare } from "../lib/share";
 import { CONTACT, reportProgramUrl } from "../lib/site";
 import { useTitle } from "../lib/title";
@@ -208,11 +209,12 @@ export default function Playground() {
       return;
     }
     busyRef.current = true;
-    setBusy(true);
-    setStatus("");
-    setLive("Running your program.");
     const g = stamp();
     try {
+      if (!hasAgreed() && !(await askToRun())) return;
+      setBusy(true);
+      setStatus("");
+      setLive("Running your program.");
       // A JavaFX program keeps its clicks and typing while its code stays the same.
       // The sample images in its folder come from the site (the grader fetches them).
       const r = await runOnly(code, stdin, sampleFiles(samples), { events: eventsFor(code) });
@@ -222,6 +224,10 @@ export default function Playground() {
       setResult(r);
       setRuns((n) => n + 1);
       setLive(announce(r));
+    } catch (e) {
+      // Refused after all (the saved answer was cleared while it compiled): nothing ran, so nothing is said.
+      setLive("");
+      ignoreDeclined(e);
     } finally {
       busyRef.current = false;
       setBusy(false);

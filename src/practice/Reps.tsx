@@ -19,6 +19,7 @@ import { engineSupported } from "../engine/client";
 import { grade, type GradeResult } from "../grader/grade";
 import { fillTemplate } from "../grader/assemble.js";
 import { usesJavaFX } from "../grader/javafx.js";
+import { askToRun, hasAgreed, ignoreDeclined } from "../lib/may-run";
 
 type Answer = (given: string, ok: boolean) => void;
 
@@ -296,8 +297,10 @@ function BossRep({ drill, onAnswer }: { drill: Drill; onAnswer: Answer }) {
   const fire = async () => {
     if (busyRef.current || unsupported) return;
     busyRef.current = true;
-    setBusy(true);
     try {
+      // "Not now" costs no shot, and the rep's time stands still while the question is open (playClock).
+      if (!hasAgreed() && !(await askToRun())) return;
+      setBusy(true);
       const r = await grade(ex, code);
       if (!live.current) return;
       setResult(r);
@@ -307,6 +310,8 @@ function BossRep({ drill, onAnswer }: { drill: Drill; onAnswer: Answer }) {
         setShots(left);
         if (left <= 0) onAnswer(code, false);
       }
+    } catch (e) {
+      ignoreDeclined(e);
     } finally {
       busyRef.current = false;
       if (live.current) setBusy(false);

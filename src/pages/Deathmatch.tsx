@@ -12,6 +12,7 @@ import { BOSS_EVERY, INTERVIEW, MIN_RANKED, MODE_NAME, blip, callout, drillUnloc
 import { engineSupported } from "../engine/client";
 import { Death, Rep } from "../practice/Reps";
 import ShareButton from "../components/ShareButton";
+import { playClock } from "../lib/may-run";
 import { useTitle } from "../lib/title";
 
 type Phase = "lobby" | "playing" | "review" | "dead" | "cleared";
@@ -97,7 +98,7 @@ function Arena({ drills }: { drills: Drill[] }) {
       }
       recent.current = [...recent.current, d.id].slice(-30);
       setDrill(d);
-      repStart.current = performance.now();
+      repStart.current = playClock();
     },
     [poolFor],
   );
@@ -125,7 +126,7 @@ function Arena({ drills }: { drills: Drill[] }) {
 
   const answer = (rep: number, given: string, ok: boolean) => {
     if (!drill || rep !== repNo.current || phaseNow.current !== "playing") return;
-    const ms = performance.now() - repStart.current;
+    const ms = playClock() - repStart.current;
     recordRep(drill, ok);
     const r = reps + 1;
     const st = ok ? streak + 1 : streak;

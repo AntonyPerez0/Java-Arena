@@ -3,6 +3,7 @@
 // advance), which the page kills when a test case exceeds the time limit (infinite loops); the
 // remaining cases then continue in a new worker.
 import { CACHE_PREFIX, downloadSize, fetchManifest, type Manifest } from "./manifest";
+import { requireAgreement } from "../lib/may-run";
 import { engineSupported } from "./support";
 import type { ClassFile, CompileResult, EngineStatus, RunInput, RunResult, SourceFile } from "./types";
 
@@ -299,8 +300,13 @@ function runBatch(classes: ClassFile[], mainClass: string, cases: RunInput[], fi
   });
 }
 
-/** Run compiled classes once per input, killing any case that exceeds timeLimitMs. Libraries (such as junit4) are loaded next to them. */
+/**
+ * Run compiled classes once per input, killing any case that exceeds timeLimitMs. Libraries (such as junit4) are loaded next to them.
+ * Every program the site runs goes through here, so this is where the terms must have been accepted
+ * (src/lib/may-run.ts): it throws RunDeclined, and starts nothing, when they weren't.
+ */
 export async function runClasses(classes: ClassFile[], mainClass: string, inputs: RunInput[], timeLimitMs = DEFAULT_TIME_LIMIT_MS, options: { libraries?: string[] } = {}): Promise<RunResult[]> {
+  await requireAgreement();
   await engineReady();
   const cases = inputs.length ? inputs : [{}];
   const results: RunResult[] = [];
@@ -315,8 +321,9 @@ export async function runClasses(classes: ClassFile[], mainClass: string, inputs
 
 export type CompileRunResult = { compile: CompileResult; runs: RunResult[] };
 
-/** Compile, then run the main class on every input. */
+/** Compile, then run the main class on every input. Throws RunDeclined, before it compiles, when the terms aren't accepted. */
 export async function compileAndRun(files: SourceFile[], inputs: RunInput[], opts: { mainClass?: string; timeLimitMs?: number } = {}): Promise<CompileRunResult> {
+  await requireAgreement();
   const c = await compile(files);
   if (!c.ok) return { compile: c, runs: [] };
   const runs = await runClasses(c.classes, opts.mainClass ?? "Main", inputs, opts.timeLimitMs);

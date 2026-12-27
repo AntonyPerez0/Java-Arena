@@ -38,6 +38,15 @@ test("misuse and privacy questions go to the contact address, lesson mistakes to
   assert.ok(section("privacy").includes(`<p>If you email ${mail}, the author receives your address`) && section("privacy").includes(`<p>Questions about privacy: email ${mail}.</p>`));
 });
 
+test("the privacy section says why emails are used, how long they are kept, and what their senders can ask for", () => {
+  const paragraph = text(html).match(/If you email .*? data protection authority\./)?.[0] ?? "";
+  assert.ok(paragraph.includes("used only to answer you and deal with your report. The legal basis is the author's legitimate interest"));
+  assert.ok(paragraph.includes("Emails are deleted within 12 months after the matter is closed, unless the law or an ongoing dispute requires keeping them longer."));
+  assert.ok(paragraph.includes("You can ask to see or delete your emails at any time."));
+  // A copy with its own REPORT_URL has no address to email, so it makes no promises about emails.
+  assert.doesNotMatch(termsHtml({ base: "/", report: "https://forms.example.edu/", reportOnGitHub: false, contact: null, repo: REPO_URL }), /12 months|legal basis/);
+});
+
 test("a copy whose reports go elsewhere doesn't say they open on GitHub or are public, and doesn't name the author's address", () => {
   const written = termsHtml({ base: "/", report: 'https://forms.example.edu/a?b="1"&c', reportOnGitHub: false, contact: null, repo: REPO_URL });
   const copy = text(written);
@@ -56,4 +65,10 @@ test("the footer of the app and of the pre-rendered pages, the About page and th
   for (const file of ["src/App.tsx", "src/pages/About.tsx"]) assert.ok(source(file).includes("<a href={`mailto:${CONTACT}`}>"), file);
   // Links to the short rules on the About page from before keep working.
   assert.ok(source("src/pages/About.tsx").includes('<h2 id="rules">'));
+});
+
+test("changes to the terms apply from their date on, and the page says which law applies", () => {
+  const changes = text(html.slice(html.indexOf("<h2>Changes to these terms</h2>")));
+  assert.ok(changes.includes('Changes apply from the "Last updated" date at the top, not to anything before it.'));
+  assert.ok(changes.includes("The laws of the State of California, United States, apply to these terms, except where consumer protection laws of the place you live must apply instead."));
 });

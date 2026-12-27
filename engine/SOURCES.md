@@ -34,4 +34,4 @@ Their READMEs list the requirements and the network hosts they use.
 
 ## Written offer
 
-For at least three years after the last time any version of the engine is served from this site, the maintainer of Java Arena will provide a complete copy of the corresponding source code of the GPL-licensed parts of that version to anyone who asks, at no charge beyond the cost of physically sending it. To ask, open an issue at https://github.com/AntonyPerez0/Java-Arena/issues.
+For at least three years after the last time any version of the engine is served from this site, the maintainer of Java Arena will provide a complete copy of the corresponding source code of the GPL-licensed parts of that version to anyone who asks, at no charge beyond the cost of physically sending it. To ask, email contact@javaarena.com or open an issue at https://github.com/AntonyPerez0/Java-Arena/issues.

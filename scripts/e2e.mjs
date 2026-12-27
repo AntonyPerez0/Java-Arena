@@ -5574,12 +5574,15 @@ await test("a shared program's link asks before its Run; two quick clicks open o
   await page.locator('.banner-info').waitFor();
   await lessonReady(page);
   expect((await question(page).count()) === 0, 'asked when the link opened');
-  // A double click, with "I agree" coming up right under the pointer: its second click is no answer.
-  await page.addStyleTag({ content: '#agree-yes { position: fixed; inset: 0; width: 100vw; height: 100vh; opacity: 0.2; }' });
-  const box = await page.locator('#check').boundingBox();
-  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
-  await onlyAsked(page, 'a double click on Run');
-  await page.evaluate(() => document.querySelectorAll('style').forEach((s) => s.textContent.startsWith('#agree-yes') && s.remove()));
+  // A double click, with a button of the question coming up right under the pointer: its second click is no answer.
+  for (const id of ['agree-no', 'agree-yes']) {
+    const style = await page.addStyleTag({ content: `#${id} { position: fixed; inset: 0; width: 100vw; height: 100vh; opacity: 0.2; }` });
+    const box = await page.locator('#check').boundingBox();
+    await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+    await onlyAsked(page, `a double click on Run, ${id} under it`);
+    await style.evaluate((s) => s.remove());
+    if (id === 'agree-no') await notNow(page, 'after a double click', 'Escape');
+  }
   // Another shared program's link pasted into the tab: the run asked for was the first one's.
   await page.evaluate((h) => (location.hash = h), '#' + sharedLink(MAIN('        System.out.println("shared two");')).split('#')[1]);
   await question(page).waitFor({ state: 'detached' });

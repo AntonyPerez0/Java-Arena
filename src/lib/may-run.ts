@@ -86,8 +86,14 @@ export async function askToRun(): Promise<boolean> {
     window.addEventListener("popstate", no);
     // Escape, or a phone's back gesture.
     dialog.addEventListener("close", no);
-    // The second click of a double click on Run isn't an answer: it may land on a button that came up under the pointer.
-    dialog.querySelector<HTMLElement>("#agree-yes")!.onclick = (e) => e.detail < 2 && finish(true);
+    // The second click of a double click on Run isn't an answer: a button or the link may have come up under the pointer.
+    const skipSecondClick = (e: MouseEvent) => {
+      if (e.detail < 2) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    dialog.addEventListener("click", skipSecondClick, true);
+    dialog.querySelector<HTMLElement>("#agree-yes")!.onclick = () => finish(true);
     dialog.querySelector<HTMLElement>("#agree-no")!.onclick = no;
     dialog.showModal();
     // On the title, not on a button: it is read out first, and an Enter still held down from Ctrl+Enter answers nothing.

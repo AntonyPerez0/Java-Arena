@@ -3903,7 +3903,12 @@ await test('a shared program can\'t make the page load from another site, or tak
   expect(away.length === 0, `requests the policy let through: ${away.join(' ')}`);
   for (const d of ['img-src', 'script-src-elem', 'connect-src']) expect(blocked.includes(d), `${d} blocked: ${blocked.join(' ')}`);
   await ctx.close();
-  for (const p of ['', 'learn/', 'playground/', 'about/', 'no-such-page/', 'bench/', 'harness/']) expect((await (await fetch(BASE + p)).text()).includes('http-equiv="Content-Security-Policy"'), `${p}: has the policy`);
+  for (const p of ['', 'learn/', 'learn/variables/variables-and-types/', 'playground/', 'about/', 'no-such-page/', 'bench/', 'harness/']) {
+    const policy = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(await (await fetch(BASE + p)).text())?.[1] ?? '';
+    const scripts = /script-src ([^;]*)/.exec(policy)?.[1].split(' ') ?? [];
+    expect(scripts.includes("'self'") && scripts.includes("'wasm-unsafe-eval'"), `${p}: the policy allows the site's scripts and WebAssembly: ${policy}`);
+    expect(!scripts.includes("'unsafe-inline'") && !policy.includes("'unsafe-eval'"), `${p}: the policy allows no eval or unlisted inline script: ${policy}`);
+  }
 });
 await test('the task card folds its example on wide screens, so the editor has room; the choice is remembered', async () => {
   const { ctx, page, errors } = await newPage({ foldExample: true });

@@ -35,6 +35,8 @@ function skipEngineSelfLoading(): Plugin {
 // headers; the workers, which run the engine, aren't covered by a page's meta tag (the run worker takes
 // the network and storage away from itself instead: src/engine/shut-off.ts). Not on the dev server, whose
 // pages have scripts of its own. The inline script (the saved theme) is allowed by its hash.
+// 'wasm-unsafe-eval' allows WebAssembly and not eval(): the compile worker hands the page compiled
+// WebAssembly modules (src/engine/client.ts), which Firefox refuses to take in without it.
 function contentSecurityPolicy(): Plugin {
   return {
     name: "content-security-policy",
@@ -45,7 +47,7 @@ function contentSecurityPolicy(): Plugin {
         const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
         const policy = [
           "default-src 'self'",
-          ["script-src 'self'", ...inline].join(" "),
+          ["script-src 'self' 'wasm-unsafe-eval'", ...inline].join(" "),
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: blob:",
           "font-src 'self' data:",

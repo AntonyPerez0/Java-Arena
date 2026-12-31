@@ -29,6 +29,7 @@ export const ALLOWED_HOSTS = [
   'cpparena.com',
   'rustarena.app',
   'pythonarena.org',
+  'embeddedarena.com',
   // Java itself.
   'docs.oracle.com',
   'openjdk.org',
